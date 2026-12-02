@@ -1,6 +1,6 @@
 # TASK-A — Trunk and Extraction Integration
 
-- **Claim status** · UNASSIGNED
+- **Claim status** · CLAIMED by the project owner (confirmed 2026-12-02 on `feature/trunk` from `upstream/develop` at `2a330fb`)
 - **Phases** · P03, P08, with accountable coordination of P12 and final release
 - **Features** · X0–X8. Owns assembly of X0–X37 and delegates all other feature calculations to B/C.
 - **Academic objectives** · Accountable for R02, R03, R04A and R04C. Supplies extraction and integration evidence for R01, R04, R04B and R05. [Requirement allocation](../team_preparation/task_allocation_matrix.md)
@@ -36,10 +36,10 @@ Trunk accepts canonical RGB and versioned configuration, returning `ComponentSeg
 
 ## Stage I — Independent development
 
-- [ ] **TA-01** Recover and record the hybrid baseline and artifact/version IDs. Use existing candidate and localization code as the first option. Inspect the frozen source/evidence via the audit and decide which production comparisons are meaningful on development data.
-- [ ] **TA-02** Implement canonical X0–X8 measurement on synthetic known masks. In particular, X7 is the median run count in the 15–60% basal band and X8 counts junctions in the lower trunk. Keep bark and expected-height-dependent values versioned and gate unresolved production semantics. Cover span, curvature, clipping, valid zero and rejection of unreliable metadata.
-- [ ] **TA-03** Bridge legacy trunk results into the shared types without promoting provisional expected height or legacy pixel-count widths. Compare hybrid against existing evidence and at most a justified bounded V3 continuation or other classical alternative. A candidate V3 classifier must be trained on group-owned development data, with no pretrained model, leakage or production ground-truth dependency. Compare behavior and confidence errors before proposing a switch. Keep the historic hybrid reproducible.
-- [ ] **TA-04** Implement the P08 orchestrator against passed-in or explicitly registered fake component observations. Use `synthetic_tree_factory` complete, missing, uncertain base, unreliable width, confirmed leafless and incomplete exclusions. Cover out-of-order delivery, failed component containment, version mismatch, finite invalid placeholders, X22 gating and context contamination. Publish the shared interface and tagged decisions for **M1**.
+- [x] **TA-01** Recover and record the hybrid baseline and artifact/version IDs. Use existing candidate and localization code as the first option. Inspect the frozen source/evidence via the audit and decide which production comparisons are meaningful on development data.
+- [x] **TA-02** Implement canonical X0–X8 measurement on synthetic known masks. In particular, X7 is the median run count in the 15–60% basal band and X8 counts junctions in the lower trunk. Keep bark and expected-height-dependent values versioned and gate unresolved production semantics. Cover span, curvature, clipping, valid zero and rejection of unreliable metadata.
+- [x] **TA-03** Bridge legacy trunk results into the shared types without promoting provisional expected height or legacy pixel-count widths. Compare hybrid against existing evidence and at most a justified bounded V3 continuation or other classical alternative. A candidate V3 classifier must be trained on group-owned development data, with no pretrained model, leakage or production ground-truth dependency. Compare behavior and confidence errors before proposing a switch. Keep the historic hybrid reproducible.
+- [x] **TA-04** Implement the P08 orchestrator against passed-in or explicitly registered fake component observations. Use `synthetic_tree_factory` complete, missing, uncertain base, unreliable width, confirmed leafless and incomplete exclusions. Cover out-of-order delivery, failed component containment, version mismatch, finite invalid placeholders, X22 gating and context contamination. Publish the shared interface and tagged decisions for **M1**. [TA-04 interface and fixture evidence](../module_contract.md#p08-orchestrator-handoff-ta-04).
 
 ## Stage II — Integration
 

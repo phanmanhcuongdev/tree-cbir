@@ -36,3 +36,11 @@ def horizontal_runs(mask, y):
     row = validate_mask(mask)[y]
     edges = np.diff(np.r_[False, row, False].astype(np.int8))
     return list(zip(np.where(edges == 1)[0], np.where(edges == -1)[0]))
+
+
+def horizontal_bounds(mask, rows):
+    """Return outer inclusive pixel coordinates for supported nonempty rows."""
+    foreground = mask[rows]
+    left = foreground.argmax(axis=1)
+    right = mask.shape[1] - 1 - foreground[:, ::-1].argmax(axis=1)
+    return left, right

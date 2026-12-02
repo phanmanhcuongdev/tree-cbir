@@ -52,6 +52,93 @@ The planned segmentation entry points consume the canonical image and a typed, m
 
 Recommended diagnostic keys for component producers include `roi_source`, `invalid_features` (X ID to reason code), `ground_quality`, `background_quality` and `contamination_risk` where applicable. The same contract accepts outputs from experiments and production under distinct versions. Keep experimental vectors out of a production index unless their profile is explicitly selected and validated.
 
+## P08 orchestrator handoff (TA-04)
+
+From `tree_cbir.extractor`, call `extract_features(rgb, profile=..., registrations=..., component_results=..., metadata=...)`. Pass canonical RGB uint8 from P02. When available, pass the matching `PreprocessedImage.metadata` and its `rgb` together. The orchestrator runs on prepared RGB. Ingest and query callers are responsible for using the same P02 preprocessing before calling it.
+
+The returned `FeatureExtractionResult` has `values` (38 raw finite float64 values), `valid` (38 bool flags), component masks, diagnostics, per-group state and an `ExtractionProfile` in `profile`. Unavailable positions have 0.0 with a false flag. Geometry and ROI references are passed between component calls via the typed observation. The assembled output retains component diagnostics and masks under the existing contract. Direct legacy construction or direct assembly can still return a result with `profile=None`.
+
+### Registration and execution
+
+A `ComponentRegistration(group, version, kind, operation)` names one group, its exact `AlgorithmVersion`, the declared `ExtractionProfileKind` and a callable `operation(rgb, inputs: ComponentInputs) -> ComponentResult`. Bind module configuration in the callable. A component may return a typed `FAILED` or `UNAVAILABLE` outcome with its pinned version. The orchestrator accepts a registration or a precomputed fixture result per group. Duplicates are configuration errors. Omitted groups stay `UNAVAILABLE`. Registrations and precomputed results can arrive in any order. Each callable executes at most once.
+
+| Call order and output | Upstream observations in `ComponentInputs` | Consumer behavior |
+| --- | --- | --- |
+| Trunk · X0–X8 | None | Use the typed TA-03 output when explicitly bound under a compatible profile. |
+| Canopy · X9–X16 | Trunk | Receives mask, geometry and measurement quality. A producer can supply an independently corroborated ROI when trunk is missing or uncertain. Use the canopy ROI and report its provenance as `roi_source` in observation diagnostics. |
+| Branch · X17–X19 | Trunk, canopy | Use the selected `inputs.canopy_roi` and inspect `inputs.canopy_roi_quality`. Return the exact mask used as `BranchGeometry.canopy_roi_used`. |
+| Root · X20–X25 | Trunk | Read base, width, mask, bark metadata and qualities separately. Mark estimated fallback ROI as estimated. |
+| Context · X26–X37 | Trunk, canopy, branch, root | Use their mask union, statuses and geometry to choose exclusions. Own the lower ROI with its provenance. |
+
+`ComponentInputs.metadata` is available to all registrations. An omitted dependency is `None`. A failed or explicitly unavailable dependency carries its state and diagnostics. Inconclusive observations can still contain a candidate mask or geometry. Confirmed absence has an explicit inspected empty mask. View input observations and their NumPy arrays as read-only.
+
+### Validity and failure isolation
+
+- Shared constructors check mask grids, owned keys, containment, ordered feature IDs, result shape, dtypes and finite valid values. The orchestrator revalidates returned snapshots. Operation errors and incompatible outputs are scoped to the reported component. Dependent callbacks still run with the available observations. Exceptions reported by the shared runner expose the exception class. Invalid values are zero-filled during assembly. For empty unknown masks, the corresponding visibility stays invalid. Confirmed absence can retain an explicitly measured valid zero visibility when its prerequisites hold.
+- X9 needs a nonempty measured canopy ROI. X17 also needs the branch declaration of the same ROI by pixel equality. A branch mask outside its declared ROI fails the branch component. If the ROI is missing, unreliable, or mismatched, set X17 invalid. Only explicitly corroborated independent topology can retain X18/X19 in this case. Set `BranchGeometry.independent_topology=True` only when the producer has that evidence, with a nonempty measured skeleton contained in its branch mask. The orchestrator marks the branch observation partial then, preserving unresolved exclusion risk. Canopy output remains independent.
+- X20 requires a measured nonempty root ROI, measured trunk base and positive canonical measured width. X24 requires a measured base as well as the producer's anchor evidence. The shared assembler invalidates X22 without a positive measured trunk width. Visible root measurements with independent support can remain valid.
+- Context requires a nonempty region mask per feature block. With unresolved tree exclusions, the producer may declare independent coverage using feature diagnostics such as `{"independent_exclusions": {"ground": ("trunk", "root")}}`. Each declaration covers only the named region and groups. If any unresolved group lacks such coverage, X26–X31 or X32–X37 for the affected region are invalid. Report the evidence and its provenance in diagnostics. A context mask overlapping any returned tree mask fails the context component and leaves tree groups intact.
+
+### Profile compatibility
+
+Create `ExtractionProfile(name, revision, kind, component_versions)` with expected versions for each allowed group. The pins are copied to a read-only mapping. Any registered kind or version mismatch, missing pin, or returned group/version mismatch fails that component. Precomputed results are accepted only in fixture mode. The identity `result.profile.identity` includes a fixture or production prefix and a SHA-256 digest of the name, revision, kind and sorted version pins. Runtime missingness does not change profile identity. Persist full profile identity alongside feature validity and fit provenance when production persistence is wired. TA-04 ships the interface and fixture coverage. B/C readiness, a production registration set and an approved production profile are pending.
+
+### Synthetic fixture example
+
+This example can run inside a pytest test using the repository's `synthetic_tree_factory` fixture. It demonstrates the injected trunk observation reaching a canopy callback.
+
+```python
+import numpy as np
+
+from tree_cbir.component_contracts import ComponentResult
+from tree_cbir.config import CANOPY, FEATURE_IDS, TRUNK, FeatureGroup
+from tree_cbir.extractor import ComponentRegistration, extract_features
+from tree_cbir.models import ExtractionProfile, ExtractionProfileKind
+
+
+def test_component_wiring(synthetic_tree_factory):
+    scene = synthetic_tree_factory()
+    assert scene.trunk is not None
+    kind = ExtractionProfileKind.FIXTURE
+    trunk_version = scene.trunk.state.version
+    canopy_version = scene.canopy.state.version
+    profile = ExtractionProfile(
+        "wiring-example", "1", kind,
+        {FeatureGroup.TRUNK: trunk_version, FeatureGroup.CANOPY: canopy_version},
+    )
+    trunk = ComponentResult(
+        scene.trunk, FEATURE_IDS[TRUNK], np.zeros(9), np.zeros(9, dtype=bool)
+    )
+
+    def canopy(rgb, inputs):
+        assert rgb is scene.rgb
+        assert inputs.trunk.geometry is scene.trunk.geometry
+        masks = scene.canopy.result.masks
+        values = np.zeros(8)
+        valid = np.zeros(8, dtype=bool)
+        values[0] = masks["canopy"].sum() / masks["canopy_roi"].sum()
+        valid[0] = True
+        return ComponentResult(scene.canopy, FEATURE_IDS[CANOPY], values, valid)
+
+    result = extract_features(
+        scene.rgb,
+        profile=profile,
+        registrations=(ComponentRegistration(FeatureGroup.CANOPY, canopy_version, kind, canopy),),
+        component_results=(trunk,),
+    )
+    assert result.profile.identity.startswith("fixture:")
+    assert result.valid[9] and result.valid.sum() == 1
+```
+
+Run from the repository root using the project Python environment.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/unit/test_extractor.py tests/unit/test_component_contracts.py
+.\.venv\Scripts\python.exe -m pytest -q tests/unit/test_trunk_features.py tests/unit/test_trunk_component.py
+```
+
+For M1, B supplies evidence for canopy ROI provenance, branch ROI agreement and topology fallback. C supplies evidence for root width/base handling and context exclusions or independent coverage. Include actual component versions, fixtures, failure cases and test commands. TASK-A's synthetic orchestrator checks are ready. Whole-team M1 and production wiring in TA-05 require the provider evidence and contract review.
+
 ## Isolated development and verification
 
 Run from the repository root with the project venv. This command collects only synthetic contract tests. It needs the installed Python dependencies and no dataset or `DATABASE_URL`.

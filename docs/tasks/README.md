@@ -1,10 +1,10 @@
 # Three selectable task packages — 04/08
 
-Read [AGENTS.md](../../AGENTS.md), then select one package through the [claim workflow](../team_workflow.md#claim-and-branch-workflow). Open its agent entry point and progress record before reading code. Package ownership below identifies technical accountability. Every package remains **UNASSIGNED** to a person. P01 and P02 are accepted foundations. Preserve their interfaces, source data and evidence.
+Read [AGENTS.md](../../AGENTS.md), then select one package through the [claim workflow](../team_workflow.md#claim-and-branch-workflow). Open its agent entry point and progress record before reading code. Package ownership below identifies technical accountability. The table records the current claim for each package. P01 and P02 are accepted foundations. Preserve their interfaces, source data and evidence.
 
 | Package | Claim status | Primary scope | P12 contribution | Progress |
 | --- | --- | --- | --- | --- |
-| [TASK-A](TASK-A.md#agent-entry-point) | UNASSIGNED | P03 trunk X0–X8, P08 extraction, shared contracts and final integration | Extraction quality, compatibility, integration regression, release candidate and combined report evidence | [TASK-A](progress/TASK-A.md) |
+| [TASK-A](TASK-A.md#agent-entry-point) | CLAIMED by the project owner (confirmed 2026-12-02) | P03 trunk X0–X8, P08 extraction, shared contracts and final integration | Extraction quality, compatibility, integration regression, release candidate and combined report evidence | [TASK-A](progress/TASK-A.md) |
 | [TASK-B](TASK-B.md#agent-entry-point) | UNASSIGNED | P04 canopy X9–X16, P05 branches X17–X19, P09 normalization, storage and ingestion | Database integrity, Min–Max and batch evaluation, reproducible database setup and populated demo gallery | [TASK-B](progress/TASK-B.md) |
 | [TASK-C](TASK-C.md#agent-entry-point) | UNASSIGNED | P06 roots X20–X25, P07 context X26–X37, P10 exact retrieval and P11 UI | Retrieval quality and evaluation, ranking explanation, working UI and observed demo walkthrough | [TASK-C](progress/TASK-C.md) |
 

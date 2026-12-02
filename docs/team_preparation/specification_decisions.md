@@ -68,3 +68,8 @@ This proposed policy is a worked implementation contract for A21–A23. Threshol
 | A11 branch rules | Use distinct area-visibility and skeleton-length settings. Retain valid zero junctions for verified exposed branches. | Corrects a shared-threshold ambiguity. Numerical calibration and label precedence still need review. |
 | A19 roots and context | Approve explicit root exclusion in background as well as ground and require trustworthy exclusion evidence for measurements. | Prevents root pixels from re-entering background. Incomplete masks require coverage diagnostics and can invalidate context measurements. The guard rejects known contamination now. |
 | A22/A23 ranking | Compare the bounded mean-absolute and missing-evidence penalty reference with alternatives. Approve the morphology gate, group weights and coverage before integration. | Prevents low-coverage pairs from being rewarded under the proposed profile. The choice can alter rank, result eligibility and the number of completed queries. |
+
+
+## 2026-12-02 TASK-A development decision
+
+The project owner approved median D65 CIELAB under A02 as a development candidate for verification on authorized development data. This approval covers the `lab_d65_median_v1` measurement study. Production approval of the representation, mask support and illumination validity remains pending. A01, A24 and A25 were reviewed and remain open for production. See the [method, results and proposed gates](../logs/TASK-A.md#2026-12-02--bounded-p03-development-review-and-m1-handoff).
