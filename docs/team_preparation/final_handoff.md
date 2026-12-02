@@ -1,5 +1,7 @@
 # Final team handoff — 08/08
 
+This is the historical preparation handoff. For current Stage I interfaces and team readiness, use the [TASK-A M1 handoff](../logs/TASK-A-m1-handoff.md), [status](../status.md) and [branch workflow](../team_workflow.md#sync-develop-and-work-on-a-claim).
+
 **Publication scope:** The project owner confirmed [phanmanhcuongdev/tree-cbir](https://github.com/phanmanhcuongdev/tree-cbir) as the public destination for the filtered source snapshot. The original repository history, datasets, research archives and restricted reference material are handled separately. Team handover remains pending until collaborators can restore the authorized artifacts.
 
 ## Preparation checkpoints

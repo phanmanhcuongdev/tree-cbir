@@ -11,6 +11,8 @@
 2. Start at **TC-01** on a new task. Inspect `src/tree_cbir/segmentation/root.py` and `src/tree_cbir/features/root.py` first. Use the synthetic tree cases for missing trunk and incomplete masks in roots/context. For ranking/UI, inspect `src/tree_cbir/similarity.py`, `src/tree_cbir/services/retrieval.py` and `app.py`. Use an in-memory fixture gallery with explicit fixture labeling until compatible M2/M3 artifacts arrive.
 3. Apply `AC-P06`, `AC-P07`, `AC-P10` and `AC-P11`, and supply retrieval/demo evidence for `AC-P12`. Deliver component outputs for M1/M2 and require a real gallery and query for M4. [Independent and integration test commands](../testing.md#test-tiers-and-commands)
 
+For Stage I, sync the reviewed baseline using the [team workflow](../team_workflow.md#sync-develop-and-work-on-a-claim). Use the [official registration and fixture guide](../module_contract.md#p08-orchestrator-handoff-ta-04). Supply C's pinned roots/context versions, measured-width and exclusion/fallback evidence for M1 as listed in the [handoff](../logs/TASK-A-m1-handoff.md#shared-interfaces-and-evidence-required). This guidance leaves the C checklist and claim status as recorded.
+
 ## Mission and starting point
 
 Deliver root and context observations with reliable exclusion and per-feature validity. Implement exact eligible Top-5, a query service, and a focused Streamlit demonstration that exposes the actual calculations and limitations. Use synthetic observations and a fixture-only gallery in Stage I, then run real integration, evaluation and demo using the accepted extractor and populated DB.

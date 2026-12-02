@@ -1,6 +1,6 @@
 # Guide
 
-Start with [AGENTS.md](AGENTS.md) and the [task index](docs/tasks/README.md). Get the reviewed source baseline and its Git SHA from the project owner. The [handoff checklist](docs/team_preparation/handoff_checklist.md) distinguishes publication, external artifacts and local-only files.
+Start with [AGENTS.md](AGENTS.md) and the [task index](docs/tasks/README.md). Use the [sync and claim workflow](docs/team_workflow.md#sync-develop-and-work-on-a-claim) to obtain the reviewed `develop` baseline and verify its SHA. The [handoff checklist](docs/team_preparation/handoff_checklist.md) distinguishes publication, external artifacts and local-only files.
 
 ## Python environment
 
@@ -15,8 +15,26 @@ python -m venv .venv
 ./.venv/Scripts/python.exe -m pytest -v tests/unit/test_component_contracts.py
 ```
 
-`requirements.txt` contains runtime libraries for Pillow preprocessing, NumPy contracts, OpenCV/scikit-image trunk analysis, scikit-learn and pandas experimentation/smoke checks, psycopg/pgvector and Streamlit. `requirements-dev.txt` adds pytest and Ruff. The current V3 foundation uses installed numerical/image libraries and needs no separate model runtime or pretrained weights. Keep that supported set until a validated optional split is needed.
+`requirements.txt` contains runtime libraries for Pillow preprocessing, NumPy contracts, OpenCV/scikit-image trunk analysis, scikit-learn and pandas experimentation/smoke checks, psycopg/pgvector and Streamlit. `requirements-dev.txt` adds pytest and Ruff. The isolated V3 experiment uses these numerical libraries. Its trained model is external to this repository and is unnecessary for the synthetic compatibility tests.
 
 For offline Windows setup, obtain `WHEELS-WIN` from the approved internal store, restore it with the [artifact command](docs/dataset_setup.md#restoring-named-archives), and add `--no-index --find-links wheelhouse` to the first pip install above. Do not copy an existing venv from another machine.
 
-Stage I fixture tests run without images or a database. For data-dependent work, follow the [dataset and artifact setup](docs/dataset_setup.md). For integration, use a [local isolated PostgreSQL database](docs/database.md#local-isolated-database), then the [test tiers](docs/testing.md#test-tiers-and-commands). The [quickstart](docs/agent_quickstart.md) has copy-ready agent prompts.
+## Stage I compatibility tests
+
+Run these from the repository root after the Python setup. The synthetic suites need neither the image dataset nor PostgreSQL. The [module contract](docs/module_contract.md#synthetic-fixture-example) includes a registration example that uses `synthetic_tree_factory`.
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_component_contracts.py tests/unit/test_extractor.py tests/unit/test_trunk_features.py tests/unit/test_trunk_component.py tests/unit/test_trunk_v3.py
+```
+
+For a clean-checkout unit regression, record the two private-artifact cases as blocked when their prerequisites are absent. The split case also requires custodian authorization. Do not restore the sealed holdout for fixture work.
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete
+./.venv/Scripts/python.exe -m ruff check src/tree_cbir/extractor.py src/tree_cbir/component_contracts.py src/tree_cbir/models.py tests/unit/test_extractor.py
+./.venv/Scripts/python.exe -m ruff format --check src/tree_cbir/extractor.py src/tree_cbir/component_contracts.py src/tree_cbir/models.py tests/unit/test_extractor.py
+```
+
+## Private evidence and integration
+
+For data-dependent work, follow the [dataset and artifact setup](docs/dataset_setup.md). For integration, use a [local isolated PostgreSQL database](docs/database.md#local-isolated-database), then the [test tiers](docs/testing.md#test-tiers-and-commands). The [quickstart](docs/agent_quickstart.md) has copy-ready agent prompts.

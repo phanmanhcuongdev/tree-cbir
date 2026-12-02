@@ -1,10 +1,13 @@
 """Data contracts. RGB arrays are H×W×3 uint8; OpenCV calls explicitly convert RGB↔BGR."""
 
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
+from hashlib import sha256
 from math import isfinite
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -34,6 +37,53 @@ class AlgorithmVersion:
     def __post_init__(self) -> None:
         if not all(value.strip() for value in (self.algorithm, self.revision, self.config_version)):
             raise ValueError("algorithm, revision and config version must be nonempty")
+
+
+class ExtractionProfileKind(StrEnum):
+    FIXTURE = "fixture"
+    PRODUCTION = "production"
+
+
+@dataclass(frozen=True)
+class ExtractionProfile:
+    """Immutable identity and expected component versions for an extraction run."""
+
+    name: str
+    revision: str
+    kind: ExtractionProfileKind
+    component_versions: Mapping[FeatureGroup, AlgorithmVersion]
+
+    def __post_init__(self) -> None:
+        if not self.name.strip() or not self.revision.strip():
+            raise ValueError("extraction profile name and revision must be nonempty")
+        if not isinstance(self.kind, ExtractionProfileKind):
+            raise ValueError("expected an extraction profile kind")
+        versions = dict(self.component_versions)
+        if not all(
+            isinstance(group, FeatureGroup) and isinstance(version, AlgorithmVersion)
+            for group, version in versions.items()
+        ):
+            raise ValueError(
+                "extraction profiles require FeatureGroup keys and AlgorithmVersion pins"
+            )
+        object.__setattr__(self, "component_versions", MappingProxyType(versions))
+
+    @property
+    def identity(self) -> str:
+        payload = json.dumps(
+            {
+                "kind": self.kind,
+                "name": self.name,
+                "revision": self.revision,
+                "component_versions": {
+                    group.value: asdict(version)
+                    for group, version in self.component_versions.items()
+                },
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return f"{self.kind.value}:{sha256(payload.encode('utf-8')).hexdigest()}"
 
 
 @dataclass(frozen=True)
@@ -92,6 +142,7 @@ class FeatureExtractionResult:
     masks: Mapping[str, BinaryMask] = field(default_factory=dict)
     diagnostics: Mapping[str, Any] = field(default_factory=dict)
     components: Mapping[FeatureGroup, ComponentState] = field(default_factory=dict)
+    profile: ExtractionProfile | None = None
 
     def __post_init__(self) -> None:
         if self.values.shape != (FEATURE_DIMENSION,) or self.valid.shape != (FEATURE_DIMENSION,):
