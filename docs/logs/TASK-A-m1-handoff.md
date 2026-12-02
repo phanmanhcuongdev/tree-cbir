@@ -4,7 +4,7 @@
 
 TASK-A Stage I is **PASS** within the owner-accepted scopes of TA-01 through TA-04. The accepted Stage I code checkpoint is `2f6e4555d9e39a2853249347116e114f99ad3c0d`. The bounded P03 review at `15a2ce42e56a61d12b17ed1ca823ba0b3800188e` and the V3 code/documentation checkpoints `19b306768de1f5ae208d221539325315b34a2bec` and `d58e86680e730497f02dd22a95db73ec1b9c77a0` were also accepted. These are local provenance IDs.
 
-B/C should use the **publication snapshot SHA** distributed by the owner. Once published, resolve it via `upstream/feature/trunk` and compare it to that SHA. The publication snapshot has one new commit over the public `develop` base `2a330fbfa54a05f4e49086652c3b51e17f535589`. It carries the reviewed source tree with portable documentation. It keeps the local research history and evidence outside the new publication ancestry.
+B/C should use the **published head SHA** reported in the Stage I PR. Fetch `feature/trunk` to review it and sync to the verified `develop` after the PR merges. The release branch starts from the audited snapshot `789c70c9a3bebf054f34123d87bfbac07b340e28` on public base `2a330fbfa54a05f4e49086652c3b51e17f535589` and adds the final handoff documentation. The final release head supersedes `789c70c` as the SHA for handoff. Private history and evidence remain outside the publication ancestry.
 
 **P03 remains PARTIAL.** Hybrid AUTO iteration 03 is the default and lacks production quality acceptance. The owner closed V3 after one bounded development fit and ruled out V4 or more segmentation optimization. Hybrid/V2/V3 source, weights and evidence remain preserved under their respective scopes. **M1 from TASK-A is ready for review. Whole-team M1 is pending. TA-05 is unopened.**
 
@@ -68,9 +68,9 @@ For a fixture registration, use the exact `AlgorithmVersion` from the provider's
 3. **M3 / ingestion and normalization.** B must provide schema/migration and idempotent ingestion, standardization checks, dispositions for all 507 manifest entries, ≥500 report-eligible records for R01, fit artifact/hash, gallery ID and profile-compatible exact candidate reads. Verify round trips, rollback/replay, stale-profile rejection and query reuse of the same fit. C confirms the read path against a fixture and then the real gallery.
 4. **M4 / retrieval and final evidence.** C must supply exact eligible Top-5 with stable ties, approved score/coverage settings, independent relevance evidence and working UI/demo traces for successful and degraded queries. B verifies rerun/replay. A compares ingestion/query profile and feature validity, runs the integrated regression, reconciles P12 evidence and reports unmet criteria before any release approval.
 
-## Local pull request draft
+## Stage I pull request
 
-**Title** · TASK-A Stage I — canonical trunk features and versioned P08 orchestration
+**Title** · feat(task-a): complete Stage I trunk extraction and M1 interface handoff
 
 **Base** · `develop` at `2a330fb`
 **Compare** · `feature/trunk` (reviewed publication snapshot)
@@ -89,12 +89,12 @@ For a fixture registration, use the exact `AlgorithmVersion` from the provider's
 
 ### Publication
 
-The local publication ref is `refs/heads/codex/task-a-publication`. The local feature branch retains the existing checkpoints. After explicit authorization to publish, verify the snapshot SHA and upstream branch state, then push the publication ref to the requested remote branch. Use an ordinary non-force push.
+The owner approved publication of the audited Stage I release, PR review and merge into `develop` after required checks. The final release branch is `codex/task-a-stage-i-release`. Verify the release head before pushing it to the remote `feature/trunk` with a non-force push. Keep the internal branch and research evidence.
 
 ```powershell
-git rev-parse refs/heads/codex/task-a-publication
+git rev-parse refs/heads/codex/task-a-stage-i-release
 git ls-remote upstream refs/heads/develop refs/heads/feature/trunk
-git push upstream refs/heads/codex/task-a-publication:refs/heads/feature/trunk
+git push upstream refs/heads/codex/task-a-stage-i-release:refs/heads/feature/trunk
 ```
 
-After the branch is published and opening a PR is authorized, create a draft PR targeting `develop` using this text. Merge approval remains separate.
+The PR targets `develop`. Review and merge it through GitHub's normal protection rules. Keep `main` and the remote feature branch intact. The Stage I PR is not whole-team M1 or permission to start TA-05.

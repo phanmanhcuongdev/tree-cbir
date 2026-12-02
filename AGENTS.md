@@ -4,6 +4,8 @@ Build a local modular monolith that stores and retrieves mature woody-tree image
 
 ## Start or resume
 
+Sync the approved `develop` baseline via the [team workflow](docs/team_workflow.md#sync-develop-and-work-on-a-claim). TASK-A Stage I is owner-accepted within its recorded scope. Check the [M1 handoff](docs/logs/TASK-A-m1-handoff.md) for the B/C interface, pending provider evidence and TA-05 gate.
+
 1. Open the [task index](docs/tasks/README.md), select TASK-A/B/C and verify the owner's claim approval and task branch in the [team workflow](docs/team_workflow.md#claim-and-branch-workflow). A selection alone does not assign a person or authorize implementation. The [copy-ready prompts](docs/agent_quickstart.md) work with any coding agent.
 2. Read the selected package's agent entry point, [project status](docs/status.md) and the corresponding `docs/tasks/progress/TASK-*.md`. On resume, follow its checkpoint and next incomplete subtask. Read the other package documents only where an approved integration requires their interfaces.
 3. Read the relevant canonical sections listed below and manually open the task's `.agents/skills/<name>/SKILL.md` files. The [skill map](docs/agent_quickstart.md#manual-skill-loading) requires no automatic discovery. Then inspect the relevant code and targeted tests for the first actionable subtask.

@@ -1,6 +1,6 @@
 # Shared-file ownership — 04/08
 
-Each row has one accountable package. This technical assignment does not claim a package for a person. All packages remain **UNASSIGNED**. Other packages request changes through the accountable task and review consumer-side behavior. Use the exact per-task path lists before editing source. [Task packages](../tasks/README.md) · [Integration workflow](../team_workflow.md)
+Each row has one accountable package. This technical assignment does not claim a package for a person. The task index records each confirmed claim. Other packages request changes through the accountable task and review consumer-side behavior. Use the exact per-task path lists before editing source. [Task packages](../tasks/README.md) · [Integration workflow](../team_workflow.md)
 
 | Shared paths | Accountable task | Supporting tasks and boundary |
 | --- | --- | --- |

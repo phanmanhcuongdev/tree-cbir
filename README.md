@@ -2,7 +2,7 @@
 
 Local Multimedia Database Systems course project for storing and retrieving mature woody-tree images using 38 handcrafted features.
 
-This filtered snapshot is a collaborative development baseline. P01/P02 are accepted, the hybrid trunk pipeline is partial, and the shared contracts and synthetic fixtures are ready. The production CBIR application is still under development. See [implementation status](docs/status.md) and the [final handoff](docs/team_preparation/final_handoff.md).
+P01/P02 and TASK-A Stage I are accepted in their recorded scopes. Hybrid trunk segmentation is partial. The P08 extractor passes synthetic fixture checks. Production extraction and whole-team M1 are pending. See [implementation status](docs/status.md) and the [TASK-A M1 handoff](docs/logs/TASK-A-m1-handoff.md).
 
 **Start here:** Read [AGENTS.md](AGENTS.md), check availability in the [task index](docs/tasks/README.md), and follow the [claim and branch workflow](docs/team_workflow.md#claim-and-branch-workflow) for one package.
 
@@ -16,7 +16,7 @@ This filtered snapshot is a collaborative development baseline. P01/P02 are acce
 
 [Install from a clean checkout](GUIDE.md#python-environment) · [Dataset and artifact setup](docs/dataset_setup.md) · [Publication checklist](docs/team_preparation/handoff_checklist.md)
 
-Dataset-independent smoke: `./.venv/Scripts/python.exe -m pytest -v tests/unit/test_component_contracts.py`. Restore authorized external artifacts only for the corresponding task or integration gate.
+Use the [official module contract](docs/module_contract.md#p08-orchestrator-handoff-ta-04) to register components and try the fixture example. Run the [compatibility tests](GUIDE.md#stage-i-compatibility-tests) from a clean checkout. Restore authorized external artifacts for the corresponding task or integration gate.
 
 ## Dataset Download and Setup
 

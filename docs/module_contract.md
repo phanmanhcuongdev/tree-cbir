@@ -1,6 +1,6 @@
 # Shared module contracts — 03/08
 
-The shared boundary is implemented in `src/tree_cbir/component_contracts.py` and reuses `RGBImage`, `BinaryMask`, `SegmentationResult` and `FeatureExtractionResult` in `src/tree_cbir/models.py`. Feature meanings and quality decisions live in the [feature specification](feature_spec.md) and [decision register](team_preparation/specification_decisions.md). The signatures below specify data exchange for future implementations. They do not advertise algorithm entry points that still need implementation.
+The shared boundary is implemented in `src/tree_cbir/component_contracts.py` and reuses `RGBImage`, `BinaryMask`, `SegmentationResult` and `FeatureExtractionResult` in `src/tree_cbir/models.py`. Feature meanings and quality decisions live in the [feature specification](feature_spec.md) and [decision register](team_preparation/specification_decisions.md). This document is the source of truth for the implemented Stage I interfaces and the proposed component responsibilities. The contract accepts explicitly registered providers. Accepted production B/C registrations are still pending.
 
 ## Canonical representations
 
@@ -18,7 +18,7 @@ The shared boundary is implemented in `src/tree_cbir/component_contracts.py` and
 ### Serialization and compatibility
 
 - Serialize points and boxes as JSON arrays in the defined order and enum values as strings. Serialize unavailable measurements, confidence or versions as `null` with appropriate state fields. Store finite JSON numbers, not NumPy scalars or NaN/Infinity. Treat masks as separate keyed mask artifacts or bool arrays and preserve their grid. Missing mask keys and zero-area artifacts retain distinct meanings. Record both segmentation and feature diagnostics with explicit observation or dependency reasons.
-- Store the raw vector and bool validity as separate fields in canonical order. Persist an extractor/feature-profile version and a normalization fit ID with the indexed vectors. Map the five group slices by `FEATURE_GROUP_SLICES`. Normalize or compare only compatible feature versions. No serializer, DB schema, model registry or production loader is implemented in 03/08.
+- Store the raw vector and bool validity as separate fields in canonical order. Persist an extractor/feature-profile version and a normalization fit ID with the indexed vectors. Map the five group slices by `FEATURE_GROUP_SLICES`. Normalize or compare only compatible feature versions. Stage I has no production serializer, gallery schema or automatic provider registry. Pack profile identity and component pins explicitly for persistence. The immutable pin mapping is not a generic dataclass serialization format.
 - Keep calibration numeric values in module-local typed configuration. The trunk profile identifies its expected-height estimator and bark representation. The canopy profile identifies the hue scale and averaging convention. The branch profile has separate `visibility_threshold` and `skeleton_length_threshold` fields. The context profile records the exclusion policy and lower ROI provenance. Keep the distance, weights and minimum coverage in a separate versioned ranking profile. Derive or assign `config_version` after these choices are recorded. Missing required settings are unavailable to the dependent measurement. An experimental profile must identify itself explicitly.
 - Core contract arrays are read-only by convention after handoff. The assembler owns new values and validity arrays, and passes mask references. Producers must copy before modifying a referenced array. Frozen dataclasses do not freeze NumPy storage.
 - Legacy `PreprocessedImage` and `SegmentationResult` constructors retain their generic dimension validation. Call `validate_image` and use `ComponentSegmentation` at shared component boundaries. Existing experiments can still use smaller images and masks through their legacy interfaces.
@@ -26,6 +26,7 @@ The shared boundary is implemented in `src/tree_cbir/component_contracts.py` and
 ## Executable result types
 
 - `ComponentSegmentation[T](group, state, result, geometry)` wraps an existing `SegmentationResult` with strict dimensions, owned mask keys and typed optional metadata. Reliable detection must include a nonempty primary component mask (for context, ground or background). Confirmed absence explicitly includes an empty primary mask for the four tree groups. Failed or unavailable components have no masks or geometry.
+- `TrunkGeometry` holds independent `Measurement` values for `bbox`, `base`, `upper`, `width`, `observed_height`, `expected_height`, `centerline` and `bark_color`. Mask membership is carried separately as `result.masks["trunk"]`. The centerline is an ordered sequence of image `(x, y)` points. Width is the representative outer-coordinate span in px, and heights are in px. Check each field's quality independently of the overall detection status. A positive measured width is required for X22.
 - `ComponentResult[T](segmentation, feature_ids, values, valid, diagnostics)` binds component output to the exact `FEATURE_IDS[FEATURE_GROUP_SLICES[group]]` tuple. The constructor rejects wrong order, repeated/missing IDs, wrong dimensions, wrong dtype and any valid nonfinite value. Unavailable or failed results cannot mark a feature valid. Per-feature reasons can go in `diagnostics`, alongside other feature evidence.
 - `run_component(group, rgb, version, operation)` validates the shared input, then calls the explicitly registered operation. Bind optional upstream inputs and versioned algorithm configuration in the supplied callable. An exception raised by the operation records `FAILED`, the version, and the exception class. It leaves that slice invalid without swallowing process-level interrupts. A group/version mismatch after a return is a registration error and raises. There is no implicit algorithm or mock fallback.
 - `assemble_feature_groups(results)` accepts any order and also accepts partial input. An omitted group receives `UNAVAILABLE`, no version and an invalid slice. Duplicate groups are rejected. Invalid feature positions are filled with `0.0`, yielding a finite DB-ready raw vector with exactly 38 bool flags in the same order. `FeatureExtractionResult.masks` uses unique keys, `diagnostics` is keyed by group and includes nested `features` diagnostics, and `components` carries state and version per group. The legacy constructor remains usable with its original positional arguments. Normalization is separate.
@@ -54,13 +55,31 @@ Recommended diagnostic keys for component producers include `roi_source`, `inval
 
 ## P08 orchestrator handoff (TA-04)
 
-From `tree_cbir.extractor`, call `extract_features(rgb, profile=..., registrations=..., component_results=..., metadata=...)`. Pass canonical RGB uint8 from P02. When available, pass the matching `PreprocessedImage.metadata` and its `rgb` together. The orchestrator runs on prepared RGB. Ingest and query callers are responsible for using the same P02 preprocessing before calling it.
+The implemented entry points are:
+
+```python
+# tree_cbir.segmentation.trunk_component
+segment_hybrid_trunk(rgb: RGBImage) -> ComponentSegmentation[TrunkGeometry]
+extract_hybrid_trunk(rgb: RGBImage) -> ComponentResult[TrunkGeometry]
+
+# tree_cbir.extractor
+extract_features(
+    rgb: RGBImage, *, profile: ExtractionProfile,
+    registrations: Iterable[ComponentRegistration] = (),
+    component_results: Iterable[ComponentResult[object]] = (),
+    metadata: ImageMetadata | None = None,
+) -> FeatureExtractionResult
+```
+
+`segment_hybrid_trunk` returns the typed observation from frozen Hybrid. `extract_hybrid_trunk` runs the same backend once and attaches its X0–X8 feature result. Both use `HYBRID_TRUNK_VERSION`. For an explicit trunk registration, bind an `operation(rgb, inputs)` wrapper that returns `extract_hybrid_trunk(rgb)`. The adapter leaves X0–X3 invalid while expected-height and bark decisions are open. X4–X8 each require supported mask or geometry evidence. An uncertain empty Hybrid result does not establish confirmed absence.
+
+Pass canonical RGB uint8 from P02. When available, pass the matching `PreprocessedImage.metadata` and its `rgb` together. The orchestrator runs on prepared RGB. Ingest and query callers are responsible for using the same P02 preprocessing before calling it.
 
 The returned `FeatureExtractionResult` has `values` (38 raw finite float64 values), `valid` (38 bool flags), component masks, diagnostics, per-group state and an `ExtractionProfile` in `profile`. Unavailable positions have 0.0 with a false flag. Geometry and ROI references are passed between component calls via the typed observation. The assembled output retains component diagnostics and masks under the existing contract. Direct legacy construction or direct assembly can still return a result with `profile=None`.
 
 ### Registration and execution
 
-A `ComponentRegistration(group, version, kind, operation)` names one group, its exact `AlgorithmVersion`, the declared `ExtractionProfileKind` and a callable `operation(rgb, inputs: ComponentInputs) -> ComponentResult`. Bind module configuration in the callable. A component may return a typed `FAILED` or `UNAVAILABLE` outcome with its pinned version. The orchestrator accepts a registration or a precomputed fixture result per group. Duplicates are configuration errors. Omitted groups stay `UNAVAILABLE`. Registrations and precomputed results can arrive in any order. Each callable executes at most once.
+A `ComponentRegistration(group, version, kind, operation)` names one group, its exact `AlgorithmVersion`, the declared `ExtractionProfileKind` and a callable `operation(rgb, inputs: ComponentInputs) -> ComponentResult`. Bind module configuration in the callable. A component may return a typed `FAILED` or `UNAVAILABLE` outcome with its pinned version. The orchestrator accepts a registration or a precomputed fixture result per group. Duplicates are configuration errors. Omitted groups stay `UNAVAILABLE`. Registrations and precomputed results can arrive in any order. Each callable executes at most once. Actual orchestration runs **Trunk → Canopy → Branch → Root → Context → Feature Assembler**. Root consumes trunk, so the preceding branch step adds no root dependency.
 
 | Call order and output | Upstream observations in `ComponentInputs` | Consumer behavior |
 | --- | --- | --- |

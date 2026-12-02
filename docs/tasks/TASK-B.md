@@ -11,6 +11,8 @@
 2. Start at **TB-01** on a new task. Inspect `src/tree_cbir/segmentation/canopy.py` and `src/tree_cbir/features/canopy.py` first. Use `synthetic_tree_factory` with optional trunk and shared canopy ROI to develop canopy and branches. For TB-03/TB-04, inspect `database.py`, `normalization.py`, `services/dataset.py` under `src/tree_cbir`, and `sql/01_init.sql`. Build batch and fit tests with synthetic 38-position outputs before M2. Only DB integration needs PostgreSQL. Full corpus ingestion needs the accepted extractor and manifest.
 3. Apply `AC-P04`, `AC-P05` and `AC-P09`, and supply the batch/DB contribution to `AC-P12`. Publish the shared ROI outputs for M1/M2 and the real gallery/fit at M3. [Independent and DB test commands](../testing.md#test-tiers-and-commands)
 
+For Stage I, sync the reviewed baseline using the [team workflow](../team_workflow.md#sync-develop-and-work-on-a-claim). Use the [official registration and fixture guide](../module_contract.md#p08-orchestrator-handoff-ta-04). Supply B's pinned canopy/branch versions, shared ROI checks and fallback evidence for M1 as listed in the [handoff](../logs/TASK-A-m1-handoff.md#shared-interfaces-and-evidence-required). This guidance leaves the B checklist and claim status as recorded.
+
 ## Mission and starting point
 
 Deliver shared canopy ROI, foliage and branch measurements, plus a versioned ingestion and storage path for the accepted corpus and one frozen normalization fit. Provide the populated database and setup/replay instructions for C's demonstration.

@@ -8,13 +8,15 @@ Read [AGENTS.md](../../AGENTS.md), then select one package through the [claim wo
 | [TASK-B](TASK-B.md#agent-entry-point) | UNASSIGNED | P04 canopy X9–X16, P05 branches X17–X19, P09 normalization, storage and ingestion | Database integrity, Min–Max and batch evaluation, reproducible database setup and populated demo gallery | [TASK-B](progress/TASK-B.md) |
 | [TASK-C](TASK-C.md#agent-entry-point) | UNASSIGNED | P06 roots X20–X25, P07 context X26–X37, P10 exact retrieval and P11 UI | Retrieval quality and evaluation, ranking explanation, working UI and observed demo walkthrough | [TASK-C](progress/TASK-C.md) |
 
+TASK-A Stage I has owner-accepted fixture evidence and a [published handoff contract](../logs/TASK-A-m1-handoff.md). Whole-team M1 still requires B/C evidence. TA-05 remains pending.
+
 [Agent quickstart](../agent_quickstart.md) · [Authority by concern](../../AGENTS.md#authoritative-references) · [Testing](../testing.md) · [Repository audit](../team_preparation/repository_audit.md) · [Phase and requirements allocation](../team_preparation/task_allocation_matrix.md)
 
 ## Workload and balance
 
 | Package | Actual remaining burden | Scope control |
 | --- | --- | --- |
-| TASK-A | High uncertainty around real trunk masks, expected height and feature/prototype discrepancies. Hybrid and V3 data preparation reduce startup cost. P08 has an executable assembler but still needs runtime wiring and version coordination across all groups. | Start with reproducible hybrid and canonical measurement math. Continue V3 only if a bounded baseline comparison justifies it. Carry shared compatibility and release integration in this package. |
+| TASK-A | High uncertainty around real trunk masks, expected height and feature/prototype discrepancies. Hybrid and V3 data preparation reduce startup cost. P08 has an executable assembler but still needs runtime wiring and version coordination across all groups. | Keep the frozen Hybrid and accepted canonical measurement path. The V3 round is closed. Carry shared compatibility and release integration in this package. |
 | TASK-B | Two unimplemented but related segmentation tasks share the canopy ROI and image utilities. Database and normalization are deterministic but have substantial implementation, migration, re-ingestion and data integrity work. | Reuse one canopy ROI, test persistence on synthetic vectors and keep ranking outside the persistence module. Own the reproducible populated gallery and database startup for the demo. |
 | TASK-C | Roots and context have real uncertainty when upstream masks or trunk geometry are unreliable. Ranking requires explicit missingness handling, while UI and evaluation add feature visibility and demonstration work. | Start with fixtures, use conservative fallbacks and keep P11 to a single required query workflow with diagnostics. Use B's reproducible gallery/bootstrap and A's release regression rather than duplicate setup or coordination. |
 
