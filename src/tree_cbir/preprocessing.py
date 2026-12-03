@@ -31,11 +31,21 @@ def _open(source: ImageInput) -> Image.Image:
         raise PreprocessingError(f"cannot decode image: {error}") from error
 
 
-def preprocess_image(source: ImageInput, image_id: str = "query") -> PreprocessedImage:
+def preprocess_image(
+    source: ImageInput, image_id: str = "query", *, evidence=None, formats=None
+) -> PreprocessedImage:
     """EXIF-correct, black alpha-composite, center-crop 3:4, resize RGB uint8.
     Center cropping assumes a centered tree; tree-aware cropping is outside P02.
     """
-    image = ImageOps.exif_transpose(_open(source))
+    with _open(source) as original:
+        if formats is not None and original.format not in formats:
+            raise PreprocessingError("unsupported image format")
+        if evidence is not None:
+            evidence["original_size"] = original.size
+            evidence["original_format"] = original.format
+        image = ImageOps.exif_transpose(original)
+    if evidence is not None:
+        evidence["oriented_size"] = image.size
     if image.mode == "RGBA":
         base = Image.new("RGBA", image.size, (0, 0, 0, 255))
         base.alpha_composite(image)

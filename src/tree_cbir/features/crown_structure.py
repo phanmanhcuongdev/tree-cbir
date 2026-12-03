@@ -1,6 +1,7 @@
 """Explainable image descriptors with no required part masks."""
 
 from dataclasses import dataclass
+from time import perf_counter
 
 import cv2
 import numpy as np
@@ -33,21 +34,24 @@ def _distribution(weights):
     return weights / total if total > 0 else np.zeros_like(weights)
 
 
-def _gradient(rgb):
+def _gradient(rgb, evidence=None):
     validate_image(rgb)
     small = cv2.resize(rgb, (96, 128), interpolation=cv2.INTER_AREA)
-    gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
-    gray = cv2.GaussianBlur(gray, (3, 3), 0)
+    grayscale = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
+    gray = cv2.GaussianBlur(grayscale, (3, 3), 0)
     dx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3, scale=1 / 8)
     dy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3, scale=1 / 8)
     magnitude = np.hypot(dx, dy)
     angle = (np.arctan2(dy, dx) % np.pi) * (8 / np.pi)
+    started = perf_counter()
     contrast_scale = max(float(np.percentile(magnitude, 90)), 0.006)
     center = np.exp(-0.5 * ((np.arange(96) - 47.5) / 33) ** 2)
     center = np.broadcast_to(center, (128, 96))
     normalized_edge = np.minimum(magnitude / contrast_scale, 1)
+    normalization_seconds = perf_counter() - started
 
     gradient = []
+    raw_cells = []
     for y in range(0, 128, 32):
         for x in range(0, 96, 32):
             area = np.s_[y : y + 32, x : x + 32]
@@ -57,8 +61,13 @@ def _gradient(rgb):
             votes = (normalized_edge[area] * center[area]).ravel()
             hist = np.bincount(low % 8, votes * (1 - fraction), minlength=8)
             hist += np.bincount((low + 1) % 8, votes * fraction, minlength=8)
+            started = perf_counter()
             gradient.extend(_distribution(hist))
-            gradient.append(float(votes.mean()))
+            energy = float(votes.mean())
+            gradient.append(energy)
+            normalization_seconds += perf_counter() - started
+            if evidence is not None:
+                raw_cells.extend([*hist, energy])
 
     intensity_range = float(np.ptp(np.percentile(gray, [5, 95])))
     edge_support = float((magnitude[:, 16:80] > 0.018).mean())
@@ -71,12 +80,24 @@ def _gradient(rgb):
             "central_gradient_fraction": edge_support,
         },
     )
+    if evidence is not None:
+        evidence.update(
+            resized=small,
+            grayscale=grayscale,
+            smoothed=gray,
+            magnitude=magnitude,
+            orientation_bins=angle,
+            normalized_edge=normalized_edge,
+            contrast_scale=contrast_scale,
+            raw=raw_cells,
+            normalization_seconds=normalization_seconds,
+        )
     return result, small, center
 
 
-def extract_structure(rgb):
+def extract_structure(rgb, *, evidence=None):
     """Return the selected 108-dimensional production representation."""
-    return _gradient(rgb)[0]
+    return _gradient(rgb, evidence)[0]
 
 
 def extract_crown(rgb):
