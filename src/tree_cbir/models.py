@@ -41,6 +41,7 @@ class AlgorithmVersion:
 
 class ExtractionProfileKind(StrEnum):
     FIXTURE = "fixture"
+    EXPERIMENTAL = "experimental"
     PRODUCTION = "production"
 
 

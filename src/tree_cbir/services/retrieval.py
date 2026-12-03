@@ -28,6 +28,7 @@ from ..models import (
     ExtractionProfile,
     ExtractionProfileKind,
     FeatureExtractionResult,
+    ImageMetadata,
     RGBImage,
     SegmentationResult,
     SegmentationStatus,
@@ -157,9 +158,12 @@ class ExtractorQuery:
                 raise ValueError("incompatible component registration")
         object.__setattr__(self, "registrations", registrations)
 
-    def __call__(self, rgb: RGBImage) -> QueryEvidence:
+    def __call__(self, rgb: RGBImage, *, metadata: ImageMetadata | None = None) -> QueryEvidence:
         extraction = extract_features(
-            rgb, profile=self.extraction_profile, registrations=self.registrations
+            rgb,
+            profile=self.extraction_profile,
+            registrations=self.registrations,
+            metadata=metadata,
         )
         raw, raw_valid = extraction.values.copy(), extraction.valid.copy()
         try:
@@ -197,11 +201,15 @@ class RetrievalBackend:
     gallery_id: str
     image_sha256: Mapping[str, str]
     read_image: Callable[[str], bytes]
+    allow_experimental: bool = False
 
     def __post_init__(self):
         if not isinstance(self.query, ExtractorQuery):
             raise ValueError("backend requires a pinned ExtractorQuery")
-        if self.query.extraction_profile.kind != ExtractionProfileKind.PRODUCTION:
+        if self.query.extraction_profile.kind != ExtractionProfileKind.PRODUCTION and not (
+            self.allow_experimental
+            and self.query.extraction_profile.kind == ExtractionProfileKind.EXPERIMENTAL
+        ):
             raise ValueError("real gallery mode rejects fixture extraction profiles")
         if not self.gallery_id.strip() or not callable(self.read_image):
             raise ValueError("backend requires gallery identity and image reader")
@@ -260,6 +268,7 @@ def backend_from_prepared_gallery(
     read_image: Callable[[str], bytes],
     expected_image_sha256: Mapping[str, str],
     expected_manifest_sha256: str,
+    allow_experimental: bool = False,
 ) -> RetrievalBackend:
     """Consume B's complete PreparedGalleryBatch and A's accepted registrations.
 
@@ -268,7 +277,9 @@ def backend_from_prepared_gallery(
     approval. Saved normalization is checked against B's frozen-fit operation
     (absolute tolerance 1e-12 for float serialization), never refitted on queries.
     """
-    if batch.profile.kind != ExtractionProfileKind.PRODUCTION:
+    if batch.profile.kind != ExtractionProfileKind.PRODUCTION and not (
+        allow_experimental and batch.profile.kind == ExtractionProfileKind.EXPERIMENTAL
+    ):
         raise ValueError("gallery adapter requires a production extraction profile, not fixtures")
     if (
         not isinstance(expected_manifest_sha256, str)
@@ -331,6 +342,7 @@ def backend_from_prepared_gallery(
         f"{batch.manifest_id}:{snapshot_digest}",
         expected,
         read_image,
+        allow_experimental=allow_experimental,
     )
 
 
@@ -359,9 +371,13 @@ def load_backend(spec: str | None = None) -> RetrievalBackend | None:
 def retrieve(source, *, extract, gallery, profile):
     if extract is None or gallery is None or profile is None:
         raise RuntimeError("Thiếu bộ trích xuất M2 hoặc kho ảnh và cấu hình chuẩn hóa M3.")
-    rgb = preprocess_image(source).rgb
-    evidence = extract(rgb)
-    return rgb, evidence, rank(evidence.record, gallery, profile)
+    image = preprocess_image(source)
+    evidence = (
+        extract(image.rgb, metadata=image.metadata)
+        if isinstance(extract, ExtractorQuery)
+        else extract(image.rgb)
+    )
+    return image.rgb, evidence, rank(evidence.record, gallery, profile)
 
 
 def build_query_trace(evidence: QueryEvidence, result: SearchResult, profile: RankingProfile):

@@ -1,5 +1,7 @@
 # TASK-C progress
 
+**2026-12-03 final integration.** The development PostgreSQL gallery served three eligible matches for 103.jpg. An independent exact calculation and Streamlit AppTest agreed. The experimental profile retains coverage thresholds 0.50/0.45 and preserves the proposal's relative weights across active groups. Trunk and canopy must both have active dimensions to construct the profile. Relevance and release approval remain open.
+
 [Task entry point](../TASK-C.md#agent-entry-point) · [Resume procedure](../../team_workflow.md#resume-after-interruption) · [Acceptance criteria](../../acceptance_criteria.md)
 
 | Field | Current record |

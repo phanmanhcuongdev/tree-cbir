@@ -1,5 +1,7 @@
 # TASK-B progress
 
+**2026-12-03 final integration.** On the owner-authorized local branch `codex/final-integration`, PostgreSQL replay and the new reader validate both pgvector columns as exact float32 projections. JSONB group values retain float64. The smoke stored and read 20/20 observations under `final-integration-dev-v2`. Focused PostgreSQL, extraction and retrieval regression passed 80 tests. The CLI checkpoints raw results per image and commits one complete selected gallery transaction.
+
 [Task entry point](../TASK-B.md#agent-entry-point) · [Resume procedure](../../team_workflow.md#resume-after-interruption) · [Acceptance criteria](../../acceptance_criteria.md)
 
 | Field | Current record |

@@ -308,8 +308,8 @@ def persist_observation(
     matches = (
         stored is not None
         and stored[0] == fit.fit_id
-        and np.array_equal(np.asarray(stored[1].to_list()), values)
-        and np.array_equal(np.asarray(stored[2].to_list()), normalized_values)
+        and np.array_equal(stored[1].to_numpy(), values.astype(np.float32))
+        and np.array_equal(stored[2].to_numpy(), normalized_values.astype(np.float32))
         and stored[3] == extraction.valid.tolist()
         and stored[4] == groups
         and stored[5] == states

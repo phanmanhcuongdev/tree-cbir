@@ -8,6 +8,7 @@ from hashlib import sha256
 import streamlit as st
 
 from tree_cbir.config import FEATURE_IDS
+from tree_cbir.models import ExtractionProfileKind
 from tree_cbir.services.retrieval import (
     FixtureGallery,
     build_query_trace,
@@ -46,6 +47,8 @@ if real_mode:
         st.info("Kho ảnh thật cần bộ trích xuất M2 của A và kho ảnh M3 của B.")
         st.stop()
     st.caption(f"Kho ảnh: {backend.gallery_id} · {len(backend.records)} ảnh")
+    if backend.query.extraction_profile.kind == ExtractionProfileKind.EXPERIMENTAL:
+        st.info("Cấu hình thử nghiệm trên ảnh thật.")
 
 sample = None
 if not real_mode:
