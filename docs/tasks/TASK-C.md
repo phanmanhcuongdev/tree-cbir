@@ -353,7 +353,27 @@ For a reproducible, read-only audit of saved drafts:
 
 Reports retain `quality_gate: NOT_ASSESSED`. Passing export checks only validates
 entered data/declarations, not actual reviewer identity or semantic correctness.
-The user confirmed no other person has reviewed the six drawings yet.
+The user now explicitly confirms they are the reviewer. Self-review is allowed;
+the reviewer need not be another person. Exports disclose `review_mode:
+self_review` when author/reviewer identities match. Independent creation means
+independence from the predictions being scored, not a requirement for two people.
+
+The latest self-review wording is served at `http://127.0.0.1:8770`, using the same
+saved project. Old servers/tabs are preserved. Six new metadata-only revisions
+record the user's self-review under their existing `phanthek2` identity. Previous
+revisions, polygon coordinates, visibility, inspected-root flags and existing
+independence declarations remain unchanged. No project-owner protocol approval
+or geometry correction follows from the user's review confirmation alone.
+
+An exploratory context comparison has been run from these coarse drawings and
+the already saved replacement predictions. It evaluates uncontested manually
+labeled pixels only, excludes contradictory class pixels symmetrically and
+reports all excluded counts. This separate, explicitly provisional diagnostic
+does not export qualified references or relax the strict scorer/exporter. Root
+quality is not evaluated without a manually defined inspected-base domain. The
+private report and derivation script are under
+`outputs/evaluation/task_c_self_review_2026-12-03/`; see the task log for results
+and limitations. No parameter tuning is authorized by this diagnostic.
 
 ### Published B normalization adapter — TC-06 preparation
 

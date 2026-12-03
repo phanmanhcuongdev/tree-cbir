@@ -1068,3 +1068,86 @@ TC-05/TC-06/TC-07 remain open. Next: human corrections/review, confirmed split
 and protocol decisions, then binding to the matching frozen replacement run;
 accepted M2/M3 and compatible complete candidate reads are still required for
 production retrieval. Algorithm-improvement rounds remain **0**.
+
+## 2026-12-03 — User-authorized self-review and coarse context diagnostic
+
+The user explicitly states they are the reviewer and directs continuation without
+another person. The canonical evaluation protocol records reviewer/adjudication
+when applicable; it does not require a reviewer different from the author. The
+previous C handoff's demand for another person was too restrictive and is
+superseded. No additional permission or separate reviewer is required. This is
+self-review, not independent adjudication or project-owner approval of A24.
+
+Created six new metadata-only draft revisions with author/reviewer `phanthek2`
+and `reviewed: true`. Identity comes from the user's existing author fields on
+120.jpg and 333.jpg. The user expressly states they drew the six images and are
+the reviewer. Kept all polygon coordinates, notes, dates, visibility, inspected
+root flags and independence declarations unchanged. Verified all **45** earlier
+draft revisions retain their exact hashes. The acknowledgment sidecar records
+authorization, old/new hashes and the metadata-only nature of this action.
+No independence checkbox was silently inferred or marked true.
+
+Exports now disclose `review_mode: self_review` when author/reviewer identities
+match, otherwise `named_reviewer` without asserting independent adjudication.
+The editor explains self-review is allowed. Strict geometry, independent-label
+provenance, source integrity and frozen-protocol checks are unchanged. New
+synthetic coverage verifies matching author/reviewer succeeds, is disclosed and
+does not bypass overlap validation. Code checkpoint: `0b2d0f7`.
+
+Validation:
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py --junitxml=outputs/evaluation/task_c_self_review_2026-12-03/tests.xml
+./.venv/Scripts/python.exe -m ruff check scripts/evaluate.py src/tree_cbir/segmentation/root_annotation.py tests/unit/test_root_annotation.py
+./.venv/Scripts/python.exe -m ruff format --check scripts/evaluate.py src/tree_cbir/segmentation/root_annotation.py tests/unit/test_root_annotation.py
+```
+
+Exit 0: **20 passed**, 0 failed/skipped, 3.95 s; lint/format PASS. Prior broader
+and actual B/C checks are reused for this narrow metadata/UI change. Started
+updated editor at http://127.0.0.1:8770 (exec session 99775), using the same saved
+replacement project; HTTP read check passed and all old servers are preserved.
+
+### Exploratory result, explicitly outside formal acceptance
+
+Ran the private, reproducible one-off analysis:
+
+```powershell
+./.venv/Scripts/python.exe outputs/evaluation/task_c_self_review_2026-12-03/run_context_diagnostic.py
+```
+
+This only compares coarse self-reviewed manual context regions to the already
+saved replacement predictions. It does not call production inference, fit,
+tune, export qualified references, freeze an approved protocol, or promote
+feature validity. A separate diagnostic derivation policy is written before
+prediction-mask reads: score explicitly labeled pixels, excluding human ignore
+and contradictory manual class assignments symmetrically. No class wins a
+conflict; exclusions and scored coverage are reported per image. The resulting
+derived masks are separate artifacts; source polygons and strict export rules
+remain unchanged. Domains depend only on manual geometry, not prediction errors.
+All pre-existing prediction artifact hashes are verified unchanged after the run.
+
+Observed, on the applicable positive-reference subsets (including all abstaining
+predictions): ground macro IoU **0.5709** / Dice **0.7133**, n=4; background macro
+IoU **0.1599** / Dice **0.2361**, n=3. Missing positive labels are not verified
+negative images or perfect overlaps. Every context prediction remains
+`UNCERTAIN_DETECTION`; X20–X37 remain invalid in the frozen runtime. Roots are
+**NOT_EVALUATED**, as no manual inspected-base domain exists. The original
+visible-root declaration on 333.jpg and unknown declarations elsewhere are
+preserved, not reassigned by the agent.
+
+These are exploratory mask overlaps, **not independent quality evidence**:
+coarse self-review, full split confirmation pending, five independent-creation
+declarations unconfirmed, incomplete positive context coverage, no root domain,
+and no approved targets/protocol. Report explicitly retains
+`quality_gate: NOT_ASSESSED`, `acceptance: NOT_CLAIMED`. No algorithm was changed,
+selected or tuned; rounds remain **0**. Formal TC-05, TC-06 and TC-07 stay open.
+
+Private evidence directory: `outputs/evaluation/task_c_self_review_2026-12-03/`.
+Diagnostic report SHA-256:
+`6fdf130705cf78fe8cd345a791d40293ad2a89430f32397ed6eb74d0cc53e615`.
+Evidence ledger SHA-256:
+`ebe116c2738229815bc6e3bd98976ca14ef9c2a18c897a9decc8669a62afcc9c`.
+Publish only the three owned source/test files and task notes; exclude actual
+drafts, derivative masks, dataset and private reports. Next work requires the
+remaining root-domain/provenance and protocol decisions, and accepted M2/M3;
+another reviewer is explicitly not an outstanding dependency.
