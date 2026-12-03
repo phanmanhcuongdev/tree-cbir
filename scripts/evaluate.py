@@ -610,7 +610,7 @@ def evaluate_queries(cases, *, extract, gallery, profile, gallery_hashes=None):
 
 
 ANNOTATION_HTML = r"""<!doctype html>
-<html lang="vi"><meta charset="utf-8"><title>Gán nhãn rễ và ngữ cảnh</title>
+<html lang="vi"><meta charset="utf-8"><title>Khoanh vùng trên ảnh cây</title>
 <style>
 body{font:15px system-ui;margin:18px;background:#f4f6f5;color:#172b24}
 h1{font-size:22px;margin:0 0 8px}
@@ -624,40 +624,50 @@ button{margin:5px 2px;padding:9px;border:1px solid #587565;background:white;
 border-radius:5px;cursor:pointer}
 .primary{background:#185c43;color:white}#status{white-space:pre-wrap;padding:12px;background:#e7eee9}
 .note{font-size:13px;color:#52675c}fieldset{border:1px solid #bdc8c0;margin-top:12px}
+#layer-help{padding:9px;background:#eef5f0;border-left:3px solid #368264}
+ol{padding-left:20px;line-height:1.5}summary{cursor:pointer;margin:12px 0 6px}
 @media(max-width:800px){main{display:block}aside{margin-top:15px}}
-</style><h1>Gán nhãn rễ, mặt đất và nền</h1>
-<p>Chỉ có ảnh gốc. Đây là bộ ảnh gán nhãn phát triển;
-không dùng để báo cáo kiểm tra độc lập.</p>
+</style><h1>Khoanh vùng trên ảnh cây</h1>
+<p>Bạn chỉ cho chương trình biết đâu là rễ, cây, đất và cảnh phía sau.</p>
 <main><section><canvas id="canvas" width="768" height="1024"></canvas></section><aside>
-<label>Ảnh</label><select id="image"></select>
-<label>Lớp đang đánh dấu</label><select id="layer">
-<option value="root">Rễ lộ thiên — đỏ</option><option value="tree">Thân/tán/cành — xanh lá</option>
-<option value="ground">Mặt đất — nâu</option>
-<option value="background">Nền phía sau — xanh dương</option>
-<option value="ignore">Không chắc / bỏ qua — xám</option>
-<option value="root_review_roi">Vùng gốc đã kiểm tra — viền vàng</option></select>
-<p class="note">Chọn lớp, bấm các điểm quanh vùng rồi “Khép đa giác”. Có thể vẽ nhiều vùng.
-Phần chưa tô luôn được bỏ qua khi chấm điểm.
-Vẽ vùng gốc đã kiểm tra trước khi kết luận có/không có rễ.</p>
-<button id="close">Khép đa giác</button><button id="undo">Bỏ điểm cuối</button>
-<button id="remove">Xóa đa giác cuối của lớp</button><div id="counts" class="note"></div>
-<fieldset><legend>Thông tin nhãn</legend>
-<label>Rễ quan sát được?</label><select id="visibility">
-<option value="unknown">Chưa xác định / bị che</option>
-<option value="visible">Có rễ nhìn thấy</option>
-<option value="confirmed_absent">Đã kiểm tra và không có rễ lộ</option></select>
-<label>Người đánh dấu</label><input id="author" maxlength="100">
-<label>Người kiểm tra lại</label><input id="reviewer" maxlength="100">
-<label>Ngày đánh dấu</label><input id="date" type="date">
-<label>Phiên bản nhãn</label><input id="version" value="manual-v1" maxlength="100">
-<label>Ghi chú vùng mơ hồ / đa giác thô</label><textarea id="notes" rows="3"></textarea>
-<label><input id="inspected_root_region" type="checkbox"> Tôi đã kiểm tra vùng gốc đã vẽ.</label>
+<label>Chọn ảnh</label><select id="image"></select>
+<label>Bạn muốn khoanh phần nào?</label><select id="layer">
+<option value="root">Rễ nhìn thấy trên mặt đất (đỏ)</option>
+<option value="tree">Thân, cành và lá của cây (xanh lá)</option>
+<option value="ground">Đất, cỏ hoặc vỉa hè (nâu)</option>
+<option value="background">Cảnh phía sau cây (xanh dương)</option>
+<option value="ignore">Chỗ mờ hoặc bị che (xám)</option>
+<option value="root_review_roi">Khu vực quanh gốc đã xem kỹ (viền vàng)</option></select>
+<p id="layer-help" class="note"></p>
+<ol class="note"><li>Chọn phần muốn khoanh ở ô trên.</li>
+<li>Bấm quanh mép vùng đó, ít nhất 3 điểm.</li>
+<li>Nhấn <b>Vẽ xong vùng này</b>. Bạn có thể khoanh thêm vùng khác.</li></ol>
+<button id="close">Vẽ xong vùng này</button><button id="undo">Xóa điểm vừa bấm</button>
+<button id="remove">Xóa vùng cuối ở mục này</button><div id="counts" class="note"></div>
+<fieldset><legend>Thông tin người làm</legend>
+<label>Bạn có nhìn rõ rễ không?</label><select id="visibility">
+<option value="unknown">Không rõ / bị che</option>
+<option value="visible">Có, nhìn thấy rễ</option>
+<option value="confirmed_absent">Nhìn rõ gốc nhưng không có rễ nổi</option></select>
+<label>Tên người khoanh vùng</label><input id="author" maxlength="100">
+<label>Ai đã xem lại các vùng bạn vẽ?</label><input id="reviewer" maxlength="100">
+<p class="note">Chưa có người xem lại thì để trống và lưu để làm tiếp.</p>
+<label>Ngày thực hiện</label><input id="date" type="date">
+<input id="version" type="hidden" value="manual-v1">
+<details><summary>Ghi chú thêm (không bắt buộc)</summary>
+<label>Điều bạn chưa chắc chắn</label><textarea id="notes" rows="3"
+placeholder="Ví dụ: cỏ che một phần gốc, khó phân biệt rễ với cành rơi."></textarea></details>
+<label><input id="inspected_root_region" type="checkbox">
+Tôi đã nhìn kỹ khu vực quanh gốc vừa khoanh.</label>
 <label><input id="independent" type="checkbox">
-Nhãn được tạo từ ảnh gốc, không dựa vào mặt nạ dự đoán.</label>
-<label><input id="reviewed" type="checkbox"> Người kiểm tra đã xem lại nhãn này.</label></fieldset>
-<button id="save" class="primary">Lưu bản nháp</button>
-<button id="export">Xuất nhãn đã duyệt</button>
-<p class="note">Lưu giữ các phiên bản cũ. Xuất nhãn chưa có nghĩa đã đạt nghiệm thu thuật toán.</p>
+Tôi tự đánh dấu từ ảnh gốc, không chép kết quả máy khoanh.</label>
+<label><input id="reviewed" type="checkbox">
+Người kiểm tra đã xem lại các vùng được vẽ.</label></fieldset>
+<button id="save" class="primary">Lưu để làm tiếp</button>
+<button id="export">Lưu bản đã kiểm tra</button>
+<p class="note">Bạn có thể lưu để làm tiếp bất cứ lúc nào.
+Các vùng đã vẽ sẽ dùng làm đáp án để kiểm tra chương trình.</p>
+<details><summary>Nơi lưu trên máy</summary><code id="saved-path"></code></details>
 <div id="status">Đang tải ảnh…</div></aside></main>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
@@ -666,6 +676,15 @@ const colors={root:'#ff3b30',tree:'#00a85a',ground:'#a66a2b',background:'#2786ed
 ignore:'#a0a0a0',root_review_roi:'#ffc400'};
 const labels={root:'Rễ',tree:'Cây',ground:'Đất',background:'Nền',ignore:'Bỏ qua',
 root_review_roi:'Vùng gốc'};
+const help={
+root:'Khoanh phần rễ bạn nhìn thấy trên mặt đất, gần gốc cây. Nếu không nhìn rõ, đừng cố vẽ.',
+tree:'Khoanh thân, cành và lá của cây chính trong ảnh. Phần rễ dùng mục Rễ ở trên.',
+ground:'Khoanh đất, cỏ, vỉa hè quanh chân cây. Tránh phần thân và rễ.',
+background:'Khoanh trời, tường hoặc cảnh ở phía sau cây. Tránh cây và mặt đất.',
+ignore:'Khoanh chỗ bị che, mờ hoặc khó nhận ra. Chỗ này sẽ được bỏ qua khi so sánh đúng/sai.',
+root_review_roi:'Khoanh một vùng quanh chân cây mà bạn đã nhìn kỹ. '
+  +'Sau đó vẫn khoanh riêng rễ, đất hoặc cây bên trong vùng này.'
+};
 const fields=['visibility','author','reviewer','date','version','notes',
 'inspected_root_region','independent','reviewed'];
 let shapes={},points=[],currentId=null,image=new Image();
@@ -702,17 +721,19 @@ function paint(){
       ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
     }
   }
-  $('counts').textContent=layers.map(k=>labels[k]+': '+(shapes[k]||[]).length).join(' · ');
+  $('counts').textContent=layers.map(k=>labels[k]+': '+(shapes[k]||[]).length+' vùng').join(' · ');
+  $('layer-help').textContent=help[activeLayer];
 }
 function metadata(){
   return Object.fromEntries(fields.map(k=>
     [k,$(k).type==='checkbox'?$(k).checked:$(k).value]));
 }
 async function persist(exported=false){
-  if(points.length)throw Error('Hãy khép đa giác hoặc bỏ các điểm đang vẽ trước.');
+  if(points.length)throw Error('Nhấn Vẽ xong vùng này hoặc xóa các điểm đang vẽ trước khi lưu.');
   const value=await request(exported?'/api/export':'/api/save',{
     image_id:currentId,annotation:{metadata:metadata(),polygons:shapes}});
-  status((exported?'Đã xuất nhãn tham chiếu dạng dự thảo: ':'Đã lưu bản nháp: ')+value.path);
+  $('saved-path').textContent=value.path;
+  status(exported?'Đã lưu bản người kiểm tra đã xem lại.':'Đã lưu. Bạn có thể quay lại làm tiếp.');
   return value;
 }
 async function load(id){
@@ -734,7 +755,8 @@ async function load(id){
   image=new Image();image.onload=paint;
   image.onerror=()=>status('Không tải được ảnh gốc đúng phiên bản.',true);
   image.src='/api/image?id='+encodeURIComponent(id);
-  status('Vẽ nhãn từ ảnh gốc. Chưa có đáp án do chương trình tạo.');paint();
+  $('saved-path').textContent='';
+  status('Chọn phần muốn khoanh, rồi bấm các điểm quanh vùng đó.');paint();
 }
 canvas.onclick=e=>{
   if(!currentId)return;
@@ -753,7 +775,7 @@ $('remove').onclick=()=>{(shapes[activeLayer]||[]).pop();paint();};
 $('layer').onchange=()=>{
   if(points.length){
     $('layer').value=activeLayer;
-    status('Khép đa giác hoặc bỏ các điểm trước khi đổi lớp.',true);return;
+    status('Vẽ xong vùng này hoặc xóa các điểm trước khi chọn mục khác.',true);return;
   }
   activeLayer=$('layer').value;paint();
 };
@@ -786,29 +808,34 @@ def annotation_server(project_path, port=8766):
                     "Chưa có vùng nào được đánh dấu."
                 ),
                 "ground/background/tree labels overlap; correct the manual polygons": (
-                    "Các vùng đất, nền và cây đang chồng nhau. Hãy sửa đa giác "
-                    "hoặc đánh dấu vùng mơ hồ."
+                    "Các vùng đất, cảnh phía sau và cây đang chồng nhau. "
+                    "Hãy khoanh lại hoặc chọn 'Chỗ mờ hoặc bị che' cho phần chưa chắc."
                 ),
                 "determinate root visibility requires a manually inspected base ROI": (
-                    "Cần vẽ lớp 'Vùng gốc đã kiểm tra' trước khi kết luận có hoặc không có rễ."
+                    "Hãy chọn 'Khu vực quanh gốc đã xem kỹ' và khoanh vùng đó "
+                    "trước khi chọn có hay không có rễ nổi."
                 ),
                 "visible roots require positive manually labeled root pixels": (
-                    "Bạn chọn 'Có rễ' nhưng chưa đánh dấu rễ trong vùng gốc đã kiểm tra."
+                    "Bạn chọn nhìn thấy rễ nhưng chưa khoanh rễ trong khu vực quanh gốc đã xem kỹ."
                 ),
                 "author, reviewer, date and annotation version are required": (
-                    "Cần điền người đánh dấu, người kiểm tra, ngày và phiên bản nhãn."
+                    "Hãy điền tên người khoanh vùng, người xem lại và ngày thực hiện."
                 ),
                 "human independence and completed reference review must be declared": (
-                    "Chỉ xuất nhãn sau khi xác nhận nhãn độc lập và người kiểm tra đã xem lại."
+                    "Hãy xác nhận bạn tự khoanh từ ảnh gốc và đã có người xem lại. "
+                    "Nếu chưa xong, chọn 'Lưu để làm tiếp'."
                 ),
                 "absence requires explicit human inspection and no positive root labels": (
-                    "Chỉ chọn 'Không có rễ' sau khi kiểm tra vùng gốc và không có vùng rễ đã tô."
+                    "Chỉ chọn không có rễ nổi khi đã nhìn rõ khu vực quanh gốc "
+                    "và không có phần nào được khoanh là rễ."
                 ),
                 "review the unpainted pixels inside the inspected root ROI": (
-                    "Còn vùng chưa tô trong vùng gốc. Hãy đánh dấu hoặc ghi nhận là không chắc."
+                    "Trong khu vực quanh gốc vẫn còn chỗ chưa khoanh. "
+                    "Hãy khoanh phần đó là rễ, cây, đất, cảnh phía sau hoặc chỗ chưa rõ."
                 ),
                 "root positives extend beyond the manually reviewed ROI": (
-                    "Vùng rễ nằm ngoài vùng gốc đã kiểm tra. Hãy mở rộng vùng kiểm tra."
+                    "Phần rễ đã khoanh nằm ngoài khu vực quanh gốc đã xem kỹ. "
+                    "Hãy khoanh khu vực quanh gốc rộng hơn để chứa đủ phần rễ đó."
                 ),
             }
             self._send(
