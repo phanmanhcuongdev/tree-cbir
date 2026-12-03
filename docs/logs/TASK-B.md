@@ -137,3 +137,24 @@
 - **Database/ingestion integration:** Ran `tests/integration/test_database.py` and `tests/integration/test_dataset_ingestion.py` with the process-local `.env`/`DATABASE_URL` wrapper documented in `docs/testing.md`; PASS, 2 passed in 0.32 s. Local Compose PostgreSQL reported healthy. No credential values were printed or recorded.
 - **Static checks:** Ruff format check, Ruff lint on changed canopy source and test, and `git diff --check` passed.
 - **Scope:** These results verify synthetic math/segmentation and local persistence/ingestion integration. They do not replace M2 production extraction, independent mask-quality evaluation, full-corpus ingestion or the blocked full-suite run.
+
+## 2026-12-03 — CVAT pilot pixel-metric diagnostic
+
+- **Reference artifact:** User confirmed this is the 10-image CVAT mask pilot they annotated. ZIP SHA-256: `bd875c6e89fa3745cee36defe17c76d31c77b8ce27ce25dc7814a73a6c96253e`. The 10 embedded JPEGs hash-match standardized corpus images 1–10; source, class-mask and instance-mask dimensions are 1024×768. `labelmap.txt` defines background, branch, foliage and ignore; no unknown class colors or ignore pixels were found.
+- **Run:** One-off inline Python diagnostic, no tuning, using current defaults `canopy-hsv-experimental-v2` and `branch-hsv-experimental-v1`, with the trunk-independent fallback ROI. Compared full-frame predicted masks to `SegmentationClass` masks, excluding ignore pixels. Empty/empty cases were excluded from overlap means; empty reference masks were not treated as verified negatives. The fallback ROI is uncalibrated, so all dependent feature values remain invalid.
+- **Results:** Foliage: 7/10 reference masks and 9/10 predictions were nonempty; 1 empty/empty. Macro IoU 0.483 (n=9; median 0.630), Dice 0.584 (n=9; median 0.773), precision 0.679 (n=9; median 0.865), recall 0.672 (n=7; median 0.751). Branch: 9/10 reference masks and 7/10 predictions were nonempty; no empty/empty. Macro IoU 0.0028 (n=10; median 0.00018), Dice 0.0056 (n=10; median 0.00036), precision 0.454 (n=7; median 0.588), recall 0.0468 (n=9; median 0.00036).
+- **Per-image IoU:** The values below are descriptive only; `empty/empty` is not counted as a perfect score.
+
+  | Image | Foliage | Branch |
+  | --- | ---: | ---: |
+  | 1 | 0.2834 | 0.0231 |
+  | 2 | 0.7490 | 0.0000 |
+  | 3 | 0.6297 | 0.0018 |
+  | 4 | empty/empty | 0.0000 |
+  | 5 | 0.0000 | 0.0024 |
+  | 6 | 0.7394 | 0.0000 |
+  | 7 | 0.6808 | 0.0000 |
+  | 8 | 0.7913 | 0.0004 |
+  | 9 | 0.4723 | 0.0000 |
+  | 10 | 0.0000 | 0.0006 |
+- **Interpretation/status:** This is a development-only diagnostic on a small, unreviewed pilot whose branch masks were previously observed as sparse. It indicates that the current default branch detector misses most annotated branch pixels; it does not establish accepted real-image quality or justify tuning/production use. The pilot images were already processed and are not an untouched independent evaluation set. No independent reviewer/adjudication or annotation-provenance record is available. `AC-Q-FOLIAGE` and `AC-Q-BRANCH` remain BLOCKED.
