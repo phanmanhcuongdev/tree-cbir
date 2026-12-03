@@ -881,3 +881,64 @@ re-extracted against labels. Publish source/tests and the three owned task docs
 through the already authorized `feature/root-context` branch; exclude all actual
 and synthetic image/label artifacts, browser profiles and local evidence. No
 direct develop/main merge or production approval is implied.
+
+## 2026-12-03 — User-requested replacement annotation images
+
+The user reported that the original six photos lack clearly exposed roots and
+requested six different cases. Preserved `human_project`, its eight saved draft
+revisions and its live port 8766. No image, draft or existing baseline was
+overwritten, deleted or automatically relabeled as absent.
+
+Created `replacement_project` with 120.jpg, 160.jpg, 205.jpg, 333.jpg, 398.jpg and
+418.jpg after verifying each source against P02. The first four are named as
+development sample candidates in A's `run_slic_experiments`; the last two are
+explicit `_NEW_VALIDATION` IDs. Full original split metadata is still unavailable,
+so the new project explicitly records candidate/split-confirmation-pending status
+and source provenance. No sealed identities or archive contents were opened.
+Neither agent inspection nor a model assigned root visibility/positive labels.
+Human review must determine whether each image is suitable and its visibility
+class. Do not treat the replacement as an independent test or tune until the
+development assignment is confirmed.
+
+Added `--annotation-images`/`--selection-ref` CLI support and provenance metadata
+for newly created projects. Custom CLI IDs require an explicit selection reference;
+new directories remain exclusive-create. The editor header now describes its
+development purpose without assuming every custom case was previously inspected.
+Only annotation tooling changed; no inference setting or academic semantics did.
+
+Executed the documented initialization and started the new editor on
+http://127.0.0.1:8767 (exec session 22348). GET /api/project verified the six new
+IDs and zero reviewed new references. The old editor remains available separately.
+Source/test checkpoint: `44fc073ae4f15265536974f01212cb98339213d6`.
+
+Focused verification:
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_retrieval.py --junitxml=outputs/evaluation/task_c_replacement_2026-12-03/tests.xml
+```
+
+Exit 0, **32 passed**, 0 failed/skipped, 6.25 s. Ruff lint/format on the three
+affected Python files passed. The new synthetic test verifies replacement
+provenance and preservation of old drafts. The previous full 245-pass regression
+is retained rather than rerunning unrelated tests for this narrow tooling change.
+
+Also froze and executed the unchanged-method runtime diagnostic on the six new
+cases before opening the new editor: **6 completed, 0 runtime failures**, median
+4.63 s including preprocessing/extraction/artifact writes. All root/context
+states remain UNCERTAIN and all X20–X37 invalid. This reports pipeline limitations,
+not root visibility or segmentation quality. No algorithm changed or was selected;
+improvement rounds remain **0**. Original runtime artifacts are preserved.
+
+Private evidence: `outputs/evaluation/task_c_replacement_2026-12-03/` contains
+selection.json with exact source-code hashes, the runtime freeze/traces/masks,
+summary and tests.xml. The copied runner retained the old calibration-source
+digest in its freeze metadata; `selection_provenance_correction.json` explicitly
+links the unchanged freeze hash to the correct replacement source ledger. No
+frozen result was rewritten and no numerical output or acceptance claim was
+changed by that metadata correction.
+
+Next: the human annotator reviews/labels the replacement images. Bind them only
+to their matching replacement runtime, not the original six-image run. Retain
+old difficult/unknown or reviewed-negative cases for required coverage. TC-05
+quality, full split confirmation, protocol decisions and M2/M3 dependencies remain
+open. Publish only the tooling/tests and owned notes, excluding all images/labels.
