@@ -1,6 +1,6 @@
 """Experimental TC-05 candidate for visible roots attached to an observed trunk base."""
 
-from dataclasses import astuple, dataclass
+from dataclasses import asdict, astuple, dataclass, replace
 from hashlib import sha256
 from math import ceil, floor, isfinite
 
@@ -24,6 +24,7 @@ from ..models import (
     SegmentationStatus,
 )
 from .root import observe_roots
+from .root_fallback import EstimatedRootConfig, estimate_visible_base
 
 
 @dataclass(frozen=True)
@@ -41,14 +42,23 @@ class RootCandidateConfig:
 
 
 def segment_root_candidate(
-    rgb: RGBImage, trunk: ComponentSegmentation[TrunkGeometry] | None, config: RootCandidateConfig
+    rgb: RGBImage,
+    trunk: ComponentSegmentation[TrunkGeometry] | None,
+    config: RootCandidateConfig,
+    *,
+    estimated_fallback: EstimatedRootConfig | None = None,
 ) -> ComponentSegmentation[RootGeometry]:
     """Use only basal bark appearance and connected pixels on the shared RGB grid."""
     validate_image(rgb)
     if trunk is not None and trunk.group != FeatureGroup.TRUNK:
         raise ValueError("expected a trunk observation")
-    digest = sha256(repr(astuple(config)).encode("ascii")).hexdigest()[:16]
-    version = AlgorithmVersion("experimental-basal-bark", "1", digest)
+    settings = repr(astuple(config))
+    if estimated_fallback is not None:
+        settings += repr(asdict(estimated_fallback))
+    digest = sha256(settings.encode("ascii")).hexdigest()[:16]
+    version = AlgorithmVersion(
+        "experimental-basal-bark", "2" if estimated_fallback else "1", digest
+    )
 
     def uncertain(reason):
         diagnostics = {"reason": reason}
@@ -62,25 +72,35 @@ def segment_root_candidate(
 
     if trunk is None:
         return uncertain("missing_trunk")
-    if trunk.state.status not in (
+    status_supported = trunk.state.status in (
         SegmentationStatus.RELIABLE,
         SegmentationStatus.PARTIAL,
-    ):
+    )
+    if not status_supported and estimated_fallback is None:
         return uncertain("unreliable_trunk")
     geom = trunk.geometry
     measured = MeasurementQuality.MEASURED
-    if (
-        not geom
-        or geom.base.quality != measured
-        or geom.width.quality != measured
-        or not geom.width.value
-    ):
+    trusted_geometry = bool(
+        status_supported
+        and geom
+        and geom.base.quality == measured
+        and geom.width.quality == measured
+        and geom.width.value
+    )
+    if not trusted_geometry and estimated_fallback is None:
         return uncertain("untrusted_base_or_width")
     stem = trunk.result.masks.get("trunk")
     if stem is None:
         return uncertain("missing_trunk_mask")
-    x, y = geom.base.value
-    w = geom.width.value
+    estimated = None
+    if trusted_geometry:
+        x, y = geom.base.value
+        w = geom.width.value
+    else:
+        estimated = estimate_visible_base(stem, estimated_fallback)
+        if estimated is None:
+            return uncertain("insufficient_visible_trunk_support")
+        (x, y), w = estimated["base"], estimated["width"]
     height, width = stem.shape
     rows = slice(
         max(0, floor(y - config.above_widths * w)),
@@ -93,7 +113,7 @@ def segment_root_candidate(
     yy, xx = np.ogrid[rows, cols]
     basal = stem[rows, cols] & ((xx - x) ** 2 + (yy - y) ** 2 <= w**2)
     if not basal.any():
-        return uncertain("no_bark_at_measured_base")
+        return uncertain("no_bark_at_estimated_base" if estimated else "no_bark_at_measured_base")
     lab = cv2.cvtColor(rgb[rows, cols].astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
     distance = np.linalg.norm(lab - np.median(lab[basal], axis=0), axis=2)
     candidates = (distance <= config.max_lab_distance) & ~stem[rows, cols]
@@ -106,10 +126,24 @@ def segment_root_candidate(
     mask[rows, cols] = np.isin(labels, attached)
     # Color consistency alone cannot establish a reliable detection or confirmed absence.
     status = SegmentationStatus.PARTIAL if attached.size else SegmentationStatus.UNCERTAIN
-    return observe_roots(
+    observation = observe_roots(
         mask,
         roi,
         state=ComponentState(status, version=version),
         roi_quality=MeasurementQuality.ESTIMATED,
-        roi_source="experimental_trunk_base",
+        roi_source="estimated_visible_trunk_component" if estimated else "experimental_trunk_base",
     )
+    if estimated is not None:
+        observation = replace(
+            observation,
+            result=SegmentationResult(
+                dict(observation.result.masks),
+                {
+                    **observation.result.diagnostics,
+                    "estimated_geometry": estimated,
+                    "upstream_trunk_status": trunk.state.status.value,
+                    "reason": "estimated_geometry_candidate_only",
+                },
+            ),
+        )
+    return observation

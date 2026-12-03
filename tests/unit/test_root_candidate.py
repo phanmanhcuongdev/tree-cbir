@@ -61,3 +61,46 @@ def test_present_but_uncertain_trunk_is_not_reported_as_missing(synthetic_tree_f
     assert result.state.status == SegmentationStatus.UNCERTAIN and not result.result.masks
     missing = segment_root_candidate(scene.rgb, None, CONFIG)
     assert missing.result.diagnostics["reason"] == "missing_trunk"
+
+
+def test_estimated_search_retains_uncertainty_and_does_not_modify_upstream(synthetic_tree_factory):
+    from dataclasses import replace
+
+    from tree_cbir.component_contracts import MeasurementQuality
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+
+    scene = synthetic_tree_factory()
+    trunk = replace(
+        scene.trunk, state=replace(scene.trunk.state, status=SegmentationStatus.UNCERTAIN)
+    )
+    original = trunk.result.masks["trunk"].copy()
+    roots = segment_root_candidate(
+        scene.rgb, trunk, CONFIG, estimated_fallback=EstimatedRootConfig()
+    )
+    assert roots.state.status == SegmentationStatus.PARTIAL
+    assert (roots.result.masks["root"] & scene.root.result.masks["root"]).any()
+    assert roots.geometry.roi_quality == MeasurementQuality.ESTIMATED
+    assert roots.result.diagnostics["estimated_geometry"]["quality"] == "estimated"
+    assert roots.result.diagnostics["roi_source"] == "estimated_visible_trunk_component"
+    np.testing.assert_array_equal(trunk.result.masks["trunk"], original)
+    assert trunk.geometry == scene.trunk.geometry
+
+
+def test_estimated_base_rejects_empty_sparse_and_overwide_masks():
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig, estimate_visible_base
+
+    config = EstimatedRootConfig()
+    mask = np.zeros((1024, 768), dtype=bool)
+    assert estimate_visible_base(mask, config) is None
+    mask[700, 384] = True
+    assert estimate_visible_base(mask, config) is None
+    mask[100:900, 100:600] = True
+    assert estimate_visible_base(mask, config) is None
+    for kwargs in (
+        {"min_component_pixels": 0},
+        {"base_band_fraction": float("nan")},
+        {"max_width_fraction": 2},
+        {"min_band_rows": True},
+    ):
+        with pytest.raises(ValueError):
+            EstimatedRootConfig(**kwargs)

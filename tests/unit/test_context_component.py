@@ -16,6 +16,51 @@ from tree_cbir.segmentation.context_component import ContextRegionInput, make_co
 CONFIG = ContextConfig("fixture-context-m1", {}, 1, 50, 150, 20)
 
 
+def test_estimated_ground_changes_boundary_but_never_claims_reliable_roi(synthetic_tree_factory):
+    from tree_cbir.extractor import ComponentInputs
+    from tree_cbir.segmentation.context_region import EstimatedGroundConfig, estimated_ground_region
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+
+    scene = synthetic_tree_factory()
+    regions = estimated_ground_region(
+        scene.rgb,
+        ComponentInputs(trunk=scene.trunk),
+        EstimatedGroundConfig(),
+        EstimatedRootConfig(),
+    )
+    assert not regions.roi_reliable and regions.roi_source.startswith("estimated-visible-trunk")
+    assert regions.lower_roi.any() and (~regions.lower_roi).any()
+    first_row = int(np.nonzero(regions.lower_roi)[0].min())
+    assert first_row > 0
+    assert np.all(regions.lower_roi[first_row:]) and not regions.lower_roi[:first_row].any()
+    callback = make_context_registration(
+        CONFIG, lambda rgb, inputs: regions, roi_profile="synthetic-estimated-ground"
+    )
+    result = callback.operation(scene.rgb, ComponentInputs(trunk=scene.trunk))
+    assert not result.valid.any()
+    assert not (
+        result.segmentation.result.masks["ground"] & scene.trunk.result.masks["trunk"]
+    ).any()
+
+
+def test_missing_trunk_ground_fallback_is_explicit_and_configuration_checked(
+    synthetic_tree_factory,
+):
+    from tree_cbir.extractor import ComponentInputs
+    from tree_cbir.segmentation.context_region import EstimatedGroundConfig, estimated_ground_region
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+
+    scene = synthetic_tree_factory()
+    regions = estimated_ground_region(
+        scene.rgb, ComponentInputs(), EstimatedGroundConfig(), EstimatedRootConfig()
+    )
+    assert not regions.roi_reliable and "fixed" in regions.roi_source
+    assert int(regions.lower_roi.sum()) == 256 * 768
+    for kwargs in ({"above_base_widths": -1}, {"fallback_start_fraction": 1}):
+        with pytest.raises(ValueError):
+            EstimatedGroundConfig(**kwargs)
+
+
 def parts(scene):
     observations = {g: getattr(scene, g.value) for g in FeatureGroup if g != FeatureGroup.CONTEXT}
     observations[FeatureGroup.BRANCH] = replace(

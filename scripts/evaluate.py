@@ -1093,7 +1093,14 @@ def prepare_mask_protocol(project_path, prediction_run, destination, code_checkp
     return {"status": "DRAFT_NOT_FROZEN", "protocol": str(path), "cases": len(cases)}
 
 
-def run_development_components(project_path, destination, producer_ref):
+def run_development_components(
+    project_path,
+    destination,
+    producer_ref,
+    *,
+    estimated_root_fallback=False,
+    estimated_ground=False,
+):
     """Rehearse actual A/B/C code without promoting it to an accepted M2 registry.
 
     The annotation project's image list selects this offline run. No human
@@ -1117,8 +1124,10 @@ def run_development_components(project_path, destination, producer_ref):
         ContextRegionInput,
         make_context_registration,
     )
+    from tree_cbir.segmentation.context_region import EstimatedGroundConfig, estimated_ground_region
     from tree_cbir.segmentation.root_candidate import RootCandidateConfig
     from tree_cbir.segmentation.root_component import make_root_registration
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
     from tree_cbir.segmentation.trunk_component import HYBRID_TRUNK_VERSION, extract_hybrid_trunk
 
     if (
@@ -1142,6 +1151,8 @@ def run_development_components(project_path, destination, producer_ref):
     }
     code["scripts/evaluate.py"] = sha256(Path(__file__).read_bytes()).hexdigest()
     canopy_config, branch_config = CanopySegmentationConfig(), BranchSegmentationConfig()
+    root_fallback = EstimatedRootConfig() if estimated_root_fallback else None
+    ground_config = EstimatedGroundConfig() if estimated_ground else None
     kind = ExtractionProfileKind.FIXTURE
 
     def b_registration(group, observer, config):
@@ -1161,6 +1172,8 @@ def run_development_components(project_path, destination, producer_ref):
         )
 
     def regions(rgb, inputs):
+        if ground_config is not None:
+            return estimated_ground_region(rgb, inputs, ground_config, EstimatedRootConfig())
         lower = np.zeros(rgb.shape[:2], dtype=bool)
         lower[768:] = True
         return ContextRegionInput(lower, "unvalidated-bottom-quarter-runtime-only", False)
@@ -1179,11 +1192,23 @@ def run_development_components(project_path, destination, producer_ref):
             RootMeasurementConfig(0.25, 1),
             canny_low=50,
             canny_high=150,
+            estimated_fallback=root_fallback,
         ),
         make_context_registration(
             ContextConfig("diagnostic-no-approved-colors-v1", {}, 1, 50, 150, 20),
             regions,
-            roi_profile="unvalidated-bottom-quarter-runtime-only-v1",
+            roi_profile=(
+                "estimated-visible-trunk-ground-v1:"
+                + json.dumps(
+                    {
+                        "ground": asdict(ground_config),
+                        "base_estimator": asdict(EstimatedRootConfig()),
+                    },
+                    sort_keys=True,
+                )
+                if ground_config is not None
+                else "unvalidated-bottom-quarter-runtime-only-v1"
+            ),
         ),
     )
     profile = ExtractionProfile(
@@ -1205,10 +1230,16 @@ def run_development_components(project_path, destination, producer_ref):
         "b_configs": {"canopy": asdict(canopy_config), "branch": asdict(branch_config)},
         "root_parameters": asdict(RootCandidateConfig(4, 1, 4, 5)),
         "root_measurement": asdict(RootMeasurementConfig(0.25, 1)),
-        "context_roi": "unchanged bottom quarter, explicitly unreliable",
+        "estimated_root_fallback": asdict(root_fallback) if root_fallback else None,
+        "estimated_ground": asdict(ground_config) if ground_config else None,
+        "ground_base_estimator": asdict(EstimatedRootConfig()) if ground_config else None,
+        "context_roi": "estimated visible-trunk boundary"
+        if ground_config
+        else "unreliable bottom quarter",
         "source_sha256": code,
         "reference_masks": None,
         "tuning_rounds": 0,
+        "algorithm_improvement_round": 1 if estimated_root_fallback or estimated_ground else 0,
         "quality_gate": "NOT_ASSESSED",
         "production_approval": False,
     }
@@ -1292,6 +1323,7 @@ def run_development_components(project_path, destination, producer_ref):
         else [0] * 38,
         "median_seconds_including_io": float(np.median([row["seconds"] for row in rows])),
         "tuning_rounds": 0,
+        "algorithm_improvement_round": 1 if estimated_root_fallback or estimated_ground else 0,
         "production_approval": False,
     }
     (destination / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -1312,6 +1344,8 @@ def main():
     modes.add_argument("--prepare-mask-protocol", type=Path, metavar="PROJECT_JSON")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--runtime-output", type=Path, metavar="NEW_DIRECTORY")
+    parser.add_argument("--estimated-root-fallback", action="store_true")
+    parser.add_argument("--estimated-ground", action="store_true")
     parser.add_argument(
         "--producer-ref", help="Published B producer commit for a development rehearsal"
     )
@@ -1346,7 +1380,11 @@ def main():
         if not args.runtime_output or not args.producer_ref:
             parser.error("development components require --runtime-output and --producer-ref")
         report = run_development_components(
-            args.development_components, args.runtime_output, args.producer_ref
+            args.development_components,
+            args.runtime_output,
+            args.producer_ref,
+            estimated_root_fallback=args.estimated_root_fallback,
+            estimated_ground=args.estimated_ground,
         )
     elif args.check_annotations:
         report = inspect_annotation_project(args.check_annotations)

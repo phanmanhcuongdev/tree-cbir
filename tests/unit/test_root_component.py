@@ -94,3 +94,33 @@ def test_root_callback_accepts_a_hybrid_provider(synthetic_tree_factory):
     assert not result.valid[20:26].any()
     # Neither provider changed the explicit fixture profile to production.
     assert replace(profile).identity == result.profile.identity
+
+
+def test_estimated_root_geometry_never_becomes_valid_feature_evidence(synthetic_tree_factory):
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+
+    scene = synthetic_tree_factory()
+    uncertain = replace(
+        scene.trunk, state=replace(scene.trunk.state, status=SegmentationStatus.UNCERTAIN)
+    )
+    root = make_root_registration(
+        RootCandidateConfig(4, 1, 4, 5),
+        RootMeasurementConfig(0.25, 1),
+        canny_low=50,
+        canny_high=150,
+        estimated_fallback=EstimatedRootConfig(),
+    )
+    assert root.version != registration().version and root.version.revision == "3"
+    profile = ExtractionProfile(
+        "estimated-root-fixture",
+        "1",
+        ExtractionProfileKind.FIXTURE,
+        {FeatureGroup.ROOT: root.version, FeatureGroup.TRUNK: uncertain.state.version},
+    )
+    upstream = ComponentResult(uncertain, FEATURE_IDS[:9], np.zeros(9), np.zeros(9, dtype=bool))
+    result = extract_features(
+        scene.rgb, profile=profile, registrations=[root], component_results=[upstream]
+    )
+    assert result.masks["root"].any()
+    assert not result.valid[20:26].any()
+    assert result.diagnostics["root"]["estimated_geometry"]["quality"] == "estimated"
