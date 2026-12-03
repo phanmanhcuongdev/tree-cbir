@@ -30,6 +30,7 @@ def make_root_registration(
     if not 0 <= canny_low < canny_high:
         raise ValueError("invalid Canny thresholds")
     payload = {
+        "diagnostic_schema": "distinct-missing-and-unreliable-trunk-v2",
         "candidate": asdict(candidate),
         "measurement": asdict(measurement),
         "canny": [canny_low, canny_high],
@@ -39,7 +40,7 @@ def make_root_registration(
         },
     }
     digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-    pin = AlgorithmVersion("experimental-root-component", "1", digest)
+    pin = AlgorithmVersion("experimental-root-component", "2", digest)
 
     def operation(rgb: RGBImage, inputs: ComponentInputs):
         observation = segment_root_candidate(rgb, inputs.trunk, candidate)

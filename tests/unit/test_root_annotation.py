@@ -203,6 +203,29 @@ def test_self_review_is_allowed_and_disclosed_without_relaxing_geometry(project)
         export_annotation_reference(path, "fixture.jpg", data)
 
 
+def test_actual_abc_runtime_preserves_inputs_and_excludes_b_tree_candidates(project, tmp_path):
+    canopy = pytest.importorskip("tree_cbir.segmentation.canopy")
+    if not hasattr(canopy, "observe_canopy"):
+        pytest.skip("published B component APIs are not merged; actual ABC integration is blocked")
+    path, _, source = project
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    draft = save_annotation_draft(path, "fixture.jpg", manual_fixture())
+    previous = draft.read_bytes()
+    destination = tmp_path / "abc-runtime"
+    report = api["run_development_components"](path, destination, "b" * 40)
+    assert report["runtime_completed"] == 1 and report["runtime_failures"] == 0
+    assert report["profile_kind"] == "fixture" and not report["production_approval"]
+    trace = json.loads((destination / "fixture-trace.json").read_text(encoding="utf-8"))
+    assert trace["known_tree_overlap"] == {"ground": 0, "background": 0}
+    for group in ("canopy", "branch"):
+        assert trace["components"][group]["status"] not in ("FAILED", "UNAVAILABLE")
+    assert not any(trace["valid"][20:38])  # New masks do not confer quality acceptance.
+    assert draft.read_bytes() == previous
+    assert annotation_image_bytes(load_annotation_project(path), "fixture.jpg") == source
+    with pytest.raises(FileExistsError):
+        api["run_development_components"](path, destination, "b" * 40)
+
+
 def test_case_whitelist_and_source_integrity_are_enforced(project):
     path, repo, _ = project
     metadata = load_annotation_project(path)

@@ -51,17 +51,22 @@ def segment_root_candidate(
     version = AlgorithmVersion("experimental-basal-bark", "1", digest)
 
     def uncertain(reason):
+        diagnostics = {"reason": reason}
+        if trunk is not None:
+            diagnostics["upstream_trunk_status"] = trunk.state.status.value
         return ComponentSegmentation(
             FeatureGroup.ROOT,
             ComponentState(SegmentationStatus.UNCERTAIN, version=version),
-            SegmentationResult({}, {"reason": reason}),
+            SegmentationResult({}, diagnostics),
         )
 
-    if trunk is None or trunk.state.status not in (
+    if trunk is None:
+        return uncertain("missing_trunk")
+    if trunk.state.status not in (
         SegmentationStatus.RELIABLE,
         SegmentationStatus.PARTIAL,
     ):
-        return uncertain("missing_trunk")
+        return uncertain("unreliable_trunk")
     geom = trunk.geometry
     measured = MeasurementQuality.MEASURED
     if (

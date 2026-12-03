@@ -3,7 +3,8 @@
 import argparse
 import csv
 import json
-from dataclasses import dataclass, replace
+from collections import Counter
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1092,6 +1093,211 @@ def prepare_mask_protocol(project_path, prediction_run, destination, code_checkp
     return {"status": "DRAFT_NOT_FROZEN", "protocol": str(path), "cases": len(cases)}
 
 
+def run_development_components(project_path, destination, producer_ref):
+    """Rehearse actual A/B/C code without promoting it to an accepted M2 registry.
+
+    The annotation project's image list selects this offline run. No human
+    polygons, metadata or reference masks are read by any inference callback.
+    Existing C parameters and B defaults are frozen unchanged, not tuned here.
+    """
+    try:
+        from tree_cbir.segmentation.branch import BranchSegmentationConfig, observe_branch
+        from tree_cbir.segmentation.canopy import CanopySegmentationConfig, observe_canopy
+    except ImportError:
+        raise ValueError(
+            "development rehearsal requires the published TASK-B component APIs"
+        ) from None
+    from tree_cbir.config import FeatureGroup
+    from tree_cbir.extractor import ComponentRegistration, extract_features
+    from tree_cbir.features.context import ContextConfig
+    from tree_cbir.features.root import RootMeasurementConfig
+    from tree_cbir.models import AlgorithmVersion, ExtractionProfile, ExtractionProfileKind
+    from tree_cbir.preprocessing import preprocess_image
+    from tree_cbir.segmentation.context_component import (
+        ContextRegionInput,
+        make_context_registration,
+    )
+    from tree_cbir.segmentation.root_candidate import RootCandidateConfig
+    from tree_cbir.segmentation.root_component import make_root_registration
+    from tree_cbir.segmentation.trunk_component import HYBRID_TRUNK_VERSION, extract_hybrid_trunk
+
+    if (
+        not isinstance(producer_ref, str)
+        or len(producer_ref) != 40
+        or any(char not in "0123456789abcdef" for char in producer_ref)
+    ):
+        raise ValueError("record the exact 40-digit published B producer commit")
+    project_path, destination = Path(project_path).resolve(), Path(destination).resolve()
+    project = load_annotation_project(project_path)
+    sources = {
+        case["image_id"]: annotation_image_bytes(project, case["image_id"])
+        for case in project["cases"]
+    }
+    if len({Path(name).stem for name in sources}) != len(sources):
+        raise ValueError("diagnostic output image stems must be unique")
+    repo = Path(__file__).resolve().parents[1]
+    code = {
+        str(path.relative_to(repo)).replace("\\", "/"): sha256(path.read_bytes()).hexdigest()
+        for path in (repo / "src/tree_cbir").rglob("*.py")
+    }
+    code["scripts/evaluate.py"] = sha256(Path(__file__).read_bytes()).hexdigest()
+    canopy_config, branch_config = CanopySegmentationConfig(), BranchSegmentationConfig()
+    kind = ExtractionProfileKind.FIXTURE
+
+    def b_registration(group, observer, config):
+        payload = {
+            "producer_ref": producer_ref,
+            "config": asdict(config),
+            "source_sha256": code[f"src/tree_cbir/segmentation/{group.value}.py"],
+            "measurement_sha256": code[f"src/tree_cbir/features/{group.value}.py"],
+        }
+        pin = AlgorithmVersion(
+            f"published-b-{group.value}-consumer-rehearsal",
+            "1",
+            sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest(),
+        )
+        return ComponentRegistration(
+            group, pin, kind, lambda rgb, inputs: observer(rgb, inputs, version=pin, config=config)
+        )
+
+    def regions(rgb, inputs):
+        lower = np.zeros(rgb.shape[:2], dtype=bool)
+        lower[768:] = True
+        return ContextRegionInput(lower, "unvalidated-bottom-quarter-runtime-only", False)
+
+    registrations = (
+        ComponentRegistration(
+            FeatureGroup.TRUNK,
+            HYBRID_TRUNK_VERSION,
+            kind,
+            lambda rgb, inputs: extract_hybrid_trunk(rgb),
+        ),
+        b_registration(FeatureGroup.CANOPY, observe_canopy, canopy_config),
+        b_registration(FeatureGroup.BRANCH, observe_branch, branch_config),
+        make_root_registration(
+            RootCandidateConfig(4, 1, 4, 5),
+            RootMeasurementConfig(0.25, 1),
+            canny_low=50,
+            canny_high=150,
+        ),
+        make_context_registration(
+            ContextConfig("diagnostic-no-approved-colors-v1", {}, 1, 50, 150, 20),
+            regions,
+            roi_profile="unvalidated-bottom-quarter-runtime-only-v1",
+        ),
+    )
+    profile = ExtractionProfile(
+        "task-c-actual-abc-development-rehearsal",
+        "1",
+        kind,
+        {item.group: item.version for item in registrations},
+    )
+    destination.mkdir(parents=True, exist_ok=False)
+    freeze = {
+        "purpose": "actual_abc_component_wiring_diagnostic_only",
+        "selection": project["selection"],
+        "producer_ref": producer_ref,
+        "project_sha256": sha256(project_path.read_bytes()).hexdigest(),
+        "images": {case["image_id"]: case["sha256"] for case in project["cases"]},
+        "profile_kind": kind.value,
+        "profile_identity": profile.identity,
+        "components": {item.group.value: asdict(item.version) for item in registrations},
+        "b_configs": {"canopy": asdict(canopy_config), "branch": asdict(branch_config)},
+        "root_parameters": asdict(RootCandidateConfig(4, 1, 4, 5)),
+        "root_measurement": asdict(RootMeasurementConfig(0.25, 1)),
+        "context_roi": "unchanged bottom quarter, explicitly unreliable",
+        "source_sha256": code,
+        "reference_masks": None,
+        "tuning_rounds": 0,
+        "quality_gate": "NOT_ASSESSED",
+        "production_approval": False,
+    }
+    (destination / "freeze.json").write_text(json.dumps(freeze, indent=2), encoding="utf-8")
+    rows = []
+
+    def numpy_value(value):
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+        if isinstance(value, np.generic):
+            return value.item()
+        raise TypeError("unsupported diagnostic payload")
+
+    for image_id, source in sources.items():
+        started = perf_counter()
+        row = {"image_id": image_id, "source_sha256": sha256(source).hexdigest()}
+        try:
+            result = extract_features(
+                preprocess_image(source).rgb, profile=profile, registrations=registrations
+            )
+            masks = {}
+            for key, mask in result.masks.items():
+                name = f"{Path(image_id).stem}-{key}.png"
+                image = Image.fromarray(mask.astype(np.uint8) * 255)
+                image.save(destination / name)
+                masks[key] = {
+                    "path": name,
+                    "sha256": sha256((destination / name).read_bytes()).hexdigest(),
+                    "pixels": int(mask.sum()),
+                }
+            known = [
+                result.masks[key]
+                for key in ("trunk", "canopy", "branch", "root")
+                if key in result.masks
+            ]
+            overlaps = {
+                region: sum(int((result.masks[region] & tree).sum()) for tree in known)
+                for region in ("ground", "background")
+                if region in result.masks
+            }
+            if any(overlaps.values()):
+                raise ValueError("context contains known A/B/C tree pixels")
+            if not np.isfinite(result.values).all():
+                raise ValueError("nonfinite extracted values")
+            row.update(
+                status="completed_runtime_only",
+                raw=result.values.tolist(),
+                valid=result.valid.tolist(),
+                components={
+                    group.value: asdict(state) for group, state in result.components.items()
+                },
+                diagnostics=dict(result.diagnostics),
+                masks=masks,
+                known_tree_overlap=overlaps,
+            )
+        except Exception as error:
+            row.update(status="failed_runtime", error_type=type(error).__name__)
+        row["seconds"] = perf_counter() - started
+        (destination / f"{Path(image_id).stem}-trace.json").write_text(
+            json.dumps(row, indent=2, allow_nan=False, default=numpy_value), encoding="utf-8"
+        )
+        rows.append(row)
+    completed = [row for row in rows if row["status"] == "completed_runtime_only"]
+    report = {
+        "mode": "actual_abc_development_rehearsal",
+        "quality_gate": "NOT_ASSESSED",
+        "profile_identity": profile.identity,
+        "profile_kind": kind.value,
+        "producer_ref": producer_ref,
+        "cases": len(rows),
+        "runtime_completed": len(completed),
+        "runtime_failures": len(rows) - len(completed),
+        "component_states": {
+            group.value: dict(
+                Counter(row["components"][group.value]["status"] for row in completed)
+            )
+            for group in FeatureGroup
+        },
+        "valid_counts": np.sum([row["valid"] for row in completed], axis=0).tolist()
+        if completed
+        else [0] * 38,
+        "median_seconds_including_io": float(np.median([row["seconds"] for row in rows])),
+        "tuning_rounds": 0,
+        "production_approval": False,
+    }
+    (destination / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group(required=True)
@@ -1102,8 +1308,13 @@ def main():
     modes.add_argument("--init-annotations", type=Path, metavar="NEW_DIRECTORY")
     modes.add_argument("--serve-annotations", type=Path, metavar="PROJECT_JSON")
     modes.add_argument("--check-annotations", type=Path, metavar="PROJECT_JSON")
+    modes.add_argument("--development-components", type=Path, metavar="PROJECT_JSON")
     modes.add_argument("--prepare-mask-protocol", type=Path, metavar="PROJECT_JSON")
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--runtime-output", type=Path, metavar="NEW_DIRECTORY")
+    parser.add_argument(
+        "--producer-ref", help="Published B producer commit for a development rehearsal"
+    )
     parser.add_argument("--annotation-images", nargs="+", help="Explicit development image IDs")
     parser.add_argument("--selection-ref", help="Development selection provenance; not an approval")
     parser.add_argument("--prediction-run", type=Path)
@@ -1131,7 +1342,13 @@ def main():
             )
             server.serve_forever()
         return
-    if args.check_annotations:
+    if args.development_components:
+        if not args.runtime_output or not args.producer_ref:
+            parser.error("development components require --runtime-output and --producer-ref")
+        report = run_development_components(
+            args.development_components, args.runtime_output, args.producer_ref
+        )
+    elif args.check_annotations:
         report = inspect_annotation_project(args.check_annotations)
     elif args.prepare_mask_protocol:
         if not all((args.prediction_run, args.prediction_checkpoint, args.mask_protocol_directory)):

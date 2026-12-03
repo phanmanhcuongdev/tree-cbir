@@ -46,3 +46,18 @@ def test_no_matching_pixels_is_inconclusive(synthetic_tree_factory):
     root = segment_root_candidate(rgb, scene.trunk, CONFIG)
     assert root.state.status == SegmentationStatus.UNCERTAIN
     assert not root.result.masks["root"].any()
+
+
+def test_present_but_uncertain_trunk_is_not_reported_as_missing(synthetic_tree_factory):
+    from dataclasses import replace
+
+    scene = synthetic_tree_factory()
+    trunk = replace(
+        scene.trunk, state=replace(scene.trunk.state, status=SegmentationStatus.UNCERTAIN)
+    )
+    result = segment_root_candidate(scene.rgb, trunk, CONFIG)
+    assert result.result.diagnostics["reason"] == "unreliable_trunk"
+    assert result.result.diagnostics["upstream_trunk_status"] == SegmentationStatus.UNCERTAIN.value
+    assert result.state.status == SegmentationStatus.UNCERTAIN and not result.result.masks
+    missing = segment_root_candidate(scene.rgb, None, CONFIG)
+    assert missing.result.diagnostics["reason"] == "missing_trunk"
