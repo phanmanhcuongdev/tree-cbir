@@ -402,3 +402,39 @@ not supply accepted providers, a production extractor/gallery, or real retrieval
 evidence. B still needs to publish compatible complete candidate reads and the
 actual gallery/fit; A still owns accepted M2 production wiring. No B/shared files
 were changed or merged by C.
+
+### Actual A/B/C component rehearsal — TC-05
+
+The published A Hybrid callback, B `observe_canopy`/`observe_branch` APIs and C
+root/context callbacks can now be exercised together through the owned runner.
+Use a combined development checkout containing B `88272b8` and C `538c1b7` or
+later; the current C branch deliberately does not merge an unaccepted producer
+branch into develop. The CLI fails clearly if B's APIs are absent.
+
+```powershell
+./.venv/Scripts/python.exe scripts/evaluate.py --development-components PATH/TO/project.json --runtime-output NEW_DIRECTORY --producer-ref 88272b8277e680a7e368aac89beaee5f6f915628
+```
+
+The project supplies only offline image IDs/hashes; inference callbacks receive
+RGB and typed observations, never human polygons or review data. The runner
+verifies source bytes, freezes configurations, source hashes and producer pins,
+uses A's shared orchestration and writes new per-image masks/traces. B defaults,
+C candidate parameters and the explicitly unreliable bottom-quarter context
+ROI are unchanged. This is a development/fixture profile, not A's accepted M2
+production factory. Existing results are never overwritten.
+
+On six verified images all callbacks ran without runtime failure. B canopy/branch
+inputs now exist; context excludes all their known positive pixels as well as
+known trunk/root positives. A's trunk remains uncertain in all six cases, so C
+correctly reports `unreliable_trunk`, with the upstream status, rather than
+`missing_trunk`. C's root component pin is revision 2 for this diagnostic schema;
+root mask/measurement rules and quality guards were not relaxed.
+
+The same frozen coarse manual reference domains show background macro IoU
+0.1599 to 0.2715 (3 positive-reference images); ground stays 0.5709 (4 images).
+These are exploratory comparisons only. All 38 feature positions remain invalid
+in this run; all root/context states remain uncertain. C still needs qualified
+root observations, a justified ground ROI/color profile and formal real-image
+validation, in addition to accepted upstream providers. Publishing code alone
+does not resolve those quality/semantic gates. See the latest log for replay,
+test evidence and owner-specific handoff.

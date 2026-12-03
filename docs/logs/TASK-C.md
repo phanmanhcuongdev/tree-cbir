@@ -1193,3 +1193,92 @@ No source code or algorithm changed; reuse the prior 20-pass scorer/annotation
 tests and code checkpoint `0b2d0f7`. Rounds remain 0; acceptance NOT_CLAIMED.
 Next work is protocol/split confirmation and bounded diagnosis of missing root
 candidates, then accepted M2/M3 integration. Do not require another reviewer.
+
+## 2026-12-03 — User-requested actual A/B/C component integration
+
+Fetched origin from clean C head `fbdb093`. Remote A `feature/trunk` remains
+`27e4266`, included in develop `23a9e3c`; B is
+`88272b8277e680a7e368aac89beaee5f6f915628`. No newer A/B commits appeared in this
+fetch. Both packages' code is available locally. No reset, force-push, A/B source
+edit or develop/main merge was performed. Created a new detached B-based
+rehearsal worktree and copied current C-owned Python paths into it, preserving
+the prior rehearsal and all human/reference/prediction artifacts.
+
+Added C's reproducible `--development-components` runner. It wires actual A
+Hybrid extraction, B canopy/branch observers and C root/context callbacks through
+A's published typed orchestrator. All registrations are explicitly FIXTURE for
+development; this does not substitute for A's approved M2 production registry.
+Callbacks receive RGB and typed observations only. The annotation project's
+image IDs/hashes select the offline cases, without reading manual polygons,
+review metadata or references into inference. Inputs are SHA verified; versions,
+code hashes and configurations are frozen before running. Output directory is
+exclusive-create. Per-image traces retain states, reasons, validity and mask
+hashes. Known A/B/C positive masks are checked for zero context overlap.
+
+Corrected an ordinary C diagnostic error: an existing but uncertain trunk was
+reported as `missing_trunk`. It now yields `unreliable_trunk` plus the actual
+upstream status; only None yields `missing_trunk`. Detection thresholds, required
+geometry and reliability guards are unchanged. Root component pin is revision
+**2**, including the diagnostic-schema change. No inferred reliable root,
+fallback geometry or class-confirmed absence was introduced. Checkpoint:
+`538c1b7`.
+
+Focused validation:
+
+```powershell
+# Main C checkout, without B merged:
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_candidate.py tests/unit/test_root_component.py tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py --junitxml=outputs/evaluation/task_c_abc_integration_2026-12-03/c_focused.xml
+# In outputs/evaluation/task_c_abc_integration_2026-12-03/worktree,
+# using the main venv and this worktree's src on PYTHONPATH:
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_candidate.py tests/unit/test_root_component.py tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_context_component.py tests/unit/test_context_features.py tests/unit/test_retrieval.py tests/unit/test_normalization.py tests/unit/test_canopy_segmentation.py tests/unit/test_branch_segmentation.py --junitxml=../abc_focused.xml
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q tests/unit/test_extractor.py tests/unit/test_component_contracts.py tests/unit/test_trunk_component.py --junitxml=../a_contracts.xml
+```
+
+Main checkout: **32 passed, 1 skipped**, 5.70 s; actual-B test is BLOCKED there
+until its implementation is merged. Combined worktree: **78 passed**, 0 skipped,
+10.71 s; additional A contracts: **76 passed**, 0 skipped, 5.13 s. New coverage
+uses only an explicitly synthetic local project and proves real callbacks run,
+known tree pixels are excluded, human/source bytes stay unchanged, production
+promotion does not occur and previous output cannot be overwritten. Ruff lint
+and format on all five affected Python files and `git diff --check` PASS.
+
+Executed on the six verified development candidates, in the combined worktree:
+
+```powershell
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe scripts/evaluate.py --development-components E:/Projects/HCSDLDPT/outputs/evaluation/task_c_annotation_2026-12-03/replacement_project/project.json --runtime-output ../abc_runtime --producer-ref 88272b8277e680a7e368aac89beaee5f6f915628
+```
+
+**6 completed, 0 runtime failures**. A trunk: 6 UNCERTAIN; B canopy: 6 PARTIAL;
+B branch: 6 UNCERTAIN; C root/context: 6 UNCERTAIN each. All 38 feature validity
+counts remain zero. All six root diagnostics identify `unreliable_trunk`.
+Known tree/context overlap is zero. Median 4.734 s per image includes
+preprocessing, extraction and mask PNG writes; excludes preloaded source reads,
+freeze loading and trace JSON writes. Do not directly compare this timing to a
+runner with a different I/O boundary.
+
+An exploratory comparison reused the exact frozen manual-derived references and
+exclusion masks from the previous coarse self-review report, checking hashes and
+image identities. It did not recompute exclusions from predictions or relabel
+the source. Ground macro IoU remains **0.5709** on 4 positive-reference images;
+background increases **0.1599 to 0.2715** on 3. This measures the effect of
+consuming B's known canopy/branch masks, not production quality acceptance. No
+weights, thresholds or algorithm variants were tuned/selected; rounds remain 0.
+All acceptance/protocol/split limitations remain disclosed.
+
+Private evidence: `outputs/evaluation/task_c_abc_integration_2026-12-03/`.
+Fixed-reference comparison SHA-256:
+`9a858c124e024ba368398b7c1bc5efbf081b2a08de5f17da8a2cad8f25fac266`.
+Evidence ledger SHA-256:
+`8ab69ba85f3d25c48c3fa73ba52b5a2bebca2e48b5e47b2617dbb62577d685e5`.
+Final C runtime source hashes exactly match the executed frozen snapshot.
+Publish only C-owned source/tests/notes; data and detached worktree stay private.
+
+Handoff: source availability is resolved. A needs to qualify supported trunk
+base/width/status (all six current outputs uncertain); B needs qualified
+canopy/branch ROI evidence and actual M3 snapshot/complete read API. C still owns
+root candidate qualification, a justified context ROI and color profile, and
+real-image evaluation with approved development/protocol decisions. The unchanged
+bottom-quarter/unapproved-color diagnostic cannot serve as a finished C method.
+Do not report TC-05 as done, or claim all remaining work is merely awaiting pushes.
+TC-06/TC-07 production evidence remains blocked on accepted M2/M3. No additional
+human reviewer is required; user's self-review and 333.jpg inspected ROI persist.
