@@ -191,6 +191,18 @@ def test_annotation_history_and_reference_export_never_freeze_or_replace_source(
     assert load_annotation_project(path)["status"] == "draft"
 
 
+def test_self_review_is_allowed_and_disclosed_without_relaxing_geometry(project):
+    path, _, _ = project
+    data = manual_fixture()
+    data["metadata"]["reviewer"] = data["metadata"]["author"]
+    reference = json.loads(export_annotation_reference(path, "fixture.jpg", data).read_text())
+    assert reference["annotation"]["review_mode"] == "self_review"
+    assert reference["status"] == "reference_draft_not_frozen"
+    data["polygons"]["ground"] = [rectangle(9, 9, 12, 12)]
+    with pytest.raises(ValueError, match="overlap"):
+        export_annotation_reference(path, "fixture.jpg", data)
+
+
 def test_case_whitelist_and_source_integrity_are_enforced(project):
     path, repo, _ = project
     metadata = load_annotation_project(path)

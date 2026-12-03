@@ -653,7 +653,7 @@ ol{padding-left:20px;line-height:1.5}summary{cursor:pointer;margin:12px 0 6px}
 <option value="confirmed_absent">Nhìn rõ gốc nhưng không có rễ nổi</option></select>
 <label>Tên người khoanh vùng</label><input id="author" maxlength="100">
 <label>Ai đã xem lại các vùng bạn vẽ?</label><input id="reviewer" maxlength="100">
-<p class="note">Chưa có người xem lại thì để trống và lưu để làm tiếp.</p>
+<p class="note">Bạn có thể tự kiểm tra rồi nhập tên mình ở đây. Không bắt buộc người khác.</p>
 <label>Ngày thực hiện</label><input id="date" type="date">
 <input id="version" type="hidden" value="manual-v1">
 <details><summary>Ghi chú thêm (không bắt buộc)</summary>
@@ -664,7 +664,7 @@ Tôi đã nhìn kỹ khu vực quanh gốc vừa khoanh.</label>
 <label><input id="independent" type="checkbox">
 Tôi tự đánh dấu từ ảnh gốc, không chép kết quả máy khoanh.</label>
 <label><input id="reviewed" type="checkbox">
-Người kiểm tra đã xem lại các vùng được vẽ.</label></fieldset>
+Bản vẽ đã được xem lại (có thể do chính tôi).</label></fieldset>
 <button id="save" class="primary">Lưu để làm tiếp</button>
 <button id="check">Kiểm tra bản vẽ</button>
 <button id="export">Lưu bản đã kiểm tra</button>

@@ -326,6 +326,11 @@ def export_annotation_reference(project_path, image_id, data):
     annotation.update(
         tool=EDITOR_VERSION,
         reviewed=True,
+        review_mode=(
+            "self_review"
+            if metadata["author"].strip().casefold() == metadata["reviewer"].strip().casefold()
+            else "named_reviewer"
+        ),
         coverage="manual polygons; unpainted pixels ignored",
         notes=metadata.get("notes", ""),
     )
