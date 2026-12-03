@@ -1,5 +1,11 @@
 # Status
 
+## Redesign
+
+The owner-authorized `codex/data-driven-redesign` branch preserves `d8ef9db` and adds the 108-position [spatial-gradient profile](feature_spec.md#spatial-gradient-108-v1), a PostgreSQL schema dedicated to its snapshots, exact ranking and the corresponding Streamlit mode. The technical corpus is 507 candidates, with 505 stored gallery rows and two separate functional queries. See [design evolution](design-evolution.md) and `outputs/redesign` in the parent workspace for frozen comparisons and query evidence. Academic corpus eligibility and independent human relevance validation remain open.
+
+## Historical Stage I
+
 Stage I TASK-A handoff, 2026-12-02. See the [task index](tasks/README.md), [M1 handoff](logs/TASK-A-m1-handoff.md) and [official module contract](module_contract.md).
 
 | Area | Verified status |

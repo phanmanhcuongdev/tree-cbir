@@ -155,9 +155,8 @@ def main():
                 set(full) | set(split["development_queries"]) | set(split["validation_queries"])
             )
         }
-        print(
-            f"Foreground proposal accepted in {sum(x is not None for x in profiles.values())}/{len(profiles)}"
-        )
+        supported = sum(x is not None for x in profiles.values())
+        print(f"Foreground proposal accepted in {supported}/{len(profiles)}")
     roles = ("development_queries", "validation_queries")
     if args.frozen is not None:
         frozen = json.loads(args.frozen.read_text())

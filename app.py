@@ -18,6 +18,12 @@ from tree_cbir.services.retrieval import (
 )
 from tree_cbir.similarity import ranking_profile_digest
 
+if structure_gallery := os.environ.get("TREE_CBIR_STRUCTURE_GALLERY"):
+    from tree_cbir.structure_ui import render_structure_app
+
+    render_structure_app(structure_gallery)
+    st.stop()
+
 st.set_page_config(page_title="Tìm ảnh cây")
 st.title("Tìm ảnh cây tương đồng")
 mode = st.radio("Nguồn dữ liệu", ["Dữ liệu mẫu", "Kho ảnh thật"], horizontal=True)

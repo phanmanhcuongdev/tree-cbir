@@ -1,5 +1,39 @@
 # Proposed database design (P09)
 
+## Current redesign schema
+
+The redesigned pipeline uses `tree_cbir_redesign`. It does not modify the historical `public` gallery rows. [Migration](../sql/redesign/001_spatial_gradient.sql) · [Persistence code](../src/tree_cbir/redesign_database.py).
+
+```mermaid
+erDiagram
+    gallery ||--o{ observation : contains
+    gallery {
+        text gallery_id PK
+        text manifest_sha256
+        text feature_schema
+        text extractor
+        text normalization
+        text ranking
+        int image_count
+    }
+    observation {
+        text gallery_id PK,FK
+        text image_id PK
+        text source_sha256
+        text standardized_sha256
+        text local_path
+        vector descriptor
+        boolean usable
+        jsonb diagnostics
+    }
+    migration {
+        text version PK
+        text checksum
+    }
+```
+
+The descriptor column is `vector(108)`. Each canonical image checksum is unique within a snapshot. Migration checksums are protected with a transaction-scoped advisory lock. Observation and snapshot creation are atomic. Replay validates every stored float32 coefficient and metadata field. Exact ranking works on a compatible in-memory snapshot after a repeatable-read PostgreSQL load. There is no ANN index and no data-dependent Min–Max step. The rest of this document describes the legacy P09 schema.
+
 PostgreSQL 17 with pgvector will store image metadata and local file references, raw/normalized 38-vectors, validity masks, five component vectors (9, 8, 3, 6, 12), and Min–Max parameter provenance. Retrieval will use exact nearest-neighbor ranking and weighted group distances. Production schema is deliberately deferred to P09; P01 only initializes the extension.
 
 ## Local isolated database

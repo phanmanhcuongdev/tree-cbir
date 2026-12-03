@@ -1,5 +1,13 @@
 # Shared module contracts — 03/08
 
+## Current redesign contracts
+
+P02 and `DatasetImage` are shared. `extract_structure(rgb)` accepts canonical uint8 RGB and returns a finite bounded 108-vector, a Boolean usability outcome and source-independent diagnostics. The descriptor contains no filenames, labels or ground-truth data. `StructureObservation` validates dimensions and bounds and takes an immutable float32 snapshot. The per-image guard applies before ranking, while zeros in an otherwise usable vector keep their measurement meaning.
+
+`publish_gallery` and `read_gallery` use a versioned PostgreSQL snapshot with SHA-256 membership and all four profile versions. `load_structure_gallery` performs the read in a repeatable-read transaction. Ingestion keeps every selected catalog record unless catalog integrity fails, publishes atomically and retains usability separately. Any existing ID with changed content is rejected. The physical namespace protects the baseline.
+
+`StructureGallery.search(source)` accepts uploaded bytes and returns the canonical RGB array plus a JSON-compatible trace. The trace includes original descriptor values, any projected query used for scoring, candidate values, per-cell distance terms, final ordered scores and timings. A query can return `ok`, `already_indexed`, `insufficient_structure` or `insufficient_candidates`. Decode failures are handled by the caller. The remaining contracts are retained for legacy X0–X37 uses only.
+
 The shared boundary is implemented in `src/tree_cbir/component_contracts.py` and reuses `RGBImage`, `BinaryMask`, `SegmentationResult` and `FeatureExtractionResult` in `src/tree_cbir/models.py`. Feature meanings and quality decisions live in the [feature specification](feature_spec.md) and [decision register](team_preparation/specification_decisions.md). This document is the source of truth for the implemented Stage I interfaces and the proposed component responsibilities. The contract accepts explicitly registered providers. Accepted production B/C registrations are still pending.
 
 ## Canonical representations

@@ -1,5 +1,7 @@
 # Guide
 
+For the redesigned application, start with [the spatial-gradient gallery workflow](#spatial-gradient-gallery). The initial workflow below is retained for legacy baseline work.
+
 Start with [AGENTS.md](AGENTS.md) and the [task index](docs/tasks/README.md). Use the [sync and claim workflow](docs/team_workflow.md#sync-develop-and-work-on-a-claim) to obtain the reviewed `develop` baseline and verify its SHA. The [handoff checklist](docs/team_preparation/handoff_checklist.md) distinguishes publication, external artifacts and local-only files.
 
 ## Python environment
@@ -38,3 +40,14 @@ For a clean-checkout unit regression, record the two private-artifact cases as b
 ## Private evidence and integration
 
 For data-dependent work, follow the [dataset and artifact setup](docs/dataset_setup.md). For integration, use a [local isolated PostgreSQL database](docs/database.md#local-isolated-database), then the [test tiers](docs/testing.md#test-tiers-and-commands). The [quickstart](docs/agent_quickstart.md) has copy-ready agent prompts.
+## Spatial-gradient gallery
+
+Configure `DATABASE_URL` for an isolated PostgreSQL/pgvector service. In a redesign worktree, set `PYTHONPATH=src` and use your existing Python environment. The paths below assume the authorized dataset is mounted at the parent workspace's `data/standardized` and this checkout lives in `outputs/redesign-worktree`.
+
+```powershell
+python scripts/build_redesign_gallery.py outputs/preprocessing/standardization/standardization_manifest.csv ../../data/standardized ../redesign/ingestion-new-run.json --gallery spatial-gradient-corpus-v1 --exclude 103.jpg 113.jpg
+$env:TREE_CBIR_STRUCTURE_GALLERY = 'spatial-gradient-corpus-v1'
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Upload an image outside the selected gallery, for example the held-out functional query 103.jpg. The interface shows results, per-cell distances and a downloadable trace. To replay ingestion, keep the same gallery ID and data and choose a fresh evidence filename. Baseline mode remains available with its original configuration when `TREE_CBIR_STRUCTURE_GALLERY` is unset.

@@ -1,5 +1,20 @@
 # Canonical tree-image feature specification
 
+## Spatial gradient 108 v1
+
+The current redesign uses `spatial-gradient-108-v1`. The X0–X37 table below remains the baseline specification. The new vector describes the orientation and energy of image structure, with no assumption that individual tree parts have been segmented.
+
+1. Convert canonical RGB to grayscale after area resize to 96×128. Apply Gaussian 3×3 and Sobel derivatives at scale 1/8.
+2. Let `m = hypot(dx,dy)`. Set `u = min(m / max(P90(m), 0.006), 1)`. Multiply votes by `exp(-0.5 ((x − 47.5)/33)^2)`. This reduces the contribution of content far from the center.
+3. Divide the grid into 4 rows and 3 columns of 32×32 cells. In each cell, vote into 8 orientation bins modulo π with linear interpolation between neighboring centers. Divide each histogram by the sum of weights. An empty cell retains eight zeros. Append the mean weighted gradient magnitude for the ninth value.
+4. Serialize in row-major cell order and increasing bin order, then the energy. Values are naturally bounded [0,1]. The gallery and the query use float32 projected values and float64 arithmetic.
+5. Check grayscale P95−P05 ≥ 0.055 and the gradient fraction above 0.018 over columns 16–79 ≥ 0.006. This is a low-information guard. A descriptor from an unusable image does not participate in scoring.
+6. For each cell, calculate `d = 0.8 × Σ|h_q − h_g|/2 + 0.2 × |e_q − e_g|`. Similarity is `clip(1 − mean(d), 0, 1)`. Break ties by increasing stable ID. Return at most five distinct results.
+
+Version IDs distinguish schema, extractor, normalization and ranking. The channel layout and ID generation are defined in [crown_structure.py](../src/tree_cbir/features/crown_structure.py). The evidence and superseded decisions are recorded in [design evolution](design-evolution.md).
+
+## Historical X0–X37 profile
+
 **Contract** · X0–X37 in the order below, grouped as trunk (9), leaves and canopy (8), branches (3), roots (6), and context (12). Values are **raw** unless stated otherwise. Min–Max, validity persistence and group ranking are defined in [requirements](requirements.md). Semantic labels, confidence, and helper measurements are separate outputs. This specification defines intended behavior for future implementation. The [decision register](team_preparation/specification_decisions.md) identifies project conventions and open parameters.
 
 **Provenance** · Report 1 Part 2 §2.1–§2.5 gives the feature meanings, §3 the normalization and comparison design, and §4 their information value and evaluation. Native Google Docs text was read through Drive. For equations and numerical bounds omitted from native text, the supplied definitions and the local Report 1 Markdown export were used to cross-check notation. Project conventions are identified below and in the register.

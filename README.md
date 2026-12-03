@@ -1,8 +1,10 @@
 # tree-cbir
 
-Local Multimedia Database Systems course project for storing and retrieving mature woody-tree images using 38 handcrafted features.
+Local multimedia database course project for storing and retrieving mature woody-tree images. The owner-authorized redesign uses 108 spatial-gradient features, a separate PostgreSQL gallery and exact ranked search in Streamlit. See the [redesign workflow](GUIDE.md#spatial-gradient-gallery), [descriptor specification](docs/feature_spec.md#spatial-gradient-108-v1) and [design decisions and measured limits](docs/design-evolution.md).
 
-P01/P02 and TASK-A Stage I are accepted in their recorded scopes. Hybrid trunk segmentation is partial. The P08 extractor passes synthetic fixture checks. Production extraction and whole-team M1 are pending. See [implementation status](docs/status.md) and the [TASK-A M1 handoff](docs/logs/TASK-A-m1-handoff.md).
+## Historical X0–X37 baseline
+
+The 38 handcrafted features, legacy Streamlit path and gallery remain available for comparison. P01/P02 and TASK-A Stage I were accepted in their recorded scopes. See the [current implementation status](docs/status.md).
 
 **Start here:** Read [AGENTS.md](AGENTS.md), check availability in the [task index](docs/tasks/README.md), and follow the [claim and branch workflow](docs/team_workflow.md#claim-and-branch-workflow) for one package.
 

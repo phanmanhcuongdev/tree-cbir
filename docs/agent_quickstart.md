@@ -1,5 +1,7 @@
 # Agent quickstart
 
+For the owner-authorized redesign, use [current workspace instructions](../AGENTS.md#current-redesign-scope) and [the redesigned gallery workflow](../GUIDE.md#spatial-gradient-gallery). The prompts below continue the historical component packages.
+
 Use these prompts with Codex, Antigravity or another coding agent. Repository files carry the task context. Start at [AGENTS.md](../AGENTS.md), pick one package in the [task index](tasks/README.md) and obtain claim approval through the [team workflow](team_workflow.md#claim-and-branch-workflow). Read your package and its progress record before expanding the file scope.
 
 ## Preflight in a new checkout
