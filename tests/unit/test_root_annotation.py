@@ -160,6 +160,20 @@ def test_case_whitelist_and_source_integrity_are_enforced(project):
         save_annotation_draft(path, "fixture.jpg", manual_fixture())
 
 
+def test_replacement_project_records_provenance_and_preserves_existing_drafts(project, tmp_path):
+    path, repo, _ = project
+    draft = save_annotation_draft(path, "fixture.jpg", manual_fixture())
+    preserved = draft.read_bytes()
+    new_path = create_annotation_project(
+        repo, tmp_path / "replacement", ("fixture.jpg",), selection_ref="synthetic-test-selection"
+    )
+    replacement = load_annotation_project(new_path)
+    assert replacement["selection_ref"] == "synthetic-test-selection"
+    assert "split_confirmation_pending" in replacement["selection"]
+    assert replacement["status"] == "draft" and draft.read_bytes() == preserved
+    assert latest_annotation_draft(new_path, "fixture.jpg") is None
+
+
 def test_annotation_http_serves_only_originals_and_explicit_manual_actions(project):
     path, _, source = project
     api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))

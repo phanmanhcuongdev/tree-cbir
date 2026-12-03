@@ -626,7 +626,8 @@ border-radius:5px;cursor:pointer}
 .note{font-size:13px;color:#52675c}fieldset{border:1px solid #bdc8c0;margin-top:12px}
 @media(max-width:800px){main{display:block}aside{margin-top:15px}}
 </style><h1>Gán nhãn rễ, mặt đất và nền</h1>
-<p>Chỉ có ảnh gốc. Các ảnh này đã dùng cho phát triển, không phải tập kiểm tra độc lập.</p>
+<p>Chỉ có ảnh gốc. Đây là bộ ảnh gán nhãn phát triển;
+không dùng để báo cáo kiểm tra độc lập.</p>
 <main><section><canvas id="canvas" width="768" height="1024"></canvas></section><aside>
 <label>Ảnh</label><select id="image"></select>
 <label>Lớp đang đánh dấu</label><select id="layer">
@@ -1010,6 +1011,8 @@ def main():
     modes.add_argument("--serve-annotations", type=Path, metavar="PROJECT_JSON")
     modes.add_argument("--prepare-mask-protocol", type=Path, metavar="PROJECT_JSON")
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--annotation-images", nargs="+", help="Explicit development image IDs")
+    parser.add_argument("--selection-ref", help="Development selection provenance; not an approval")
     parser.add_argument("--prediction-run", type=Path)
     parser.add_argument("--prediction-checkpoint")
     parser.add_argument("--mask-protocol-directory", type=Path)
@@ -1022,6 +1025,8 @@ def main():
         "--comparisons", action="store_true", help="Fixed fixture ablations and weights"
     )
     args = parser.parse_args()
+    if args.annotation_images and (not args.init_annotations or not args.selection_ref):
+        parser.error("custom annotation images require --init-annotations and --selection-ref")
     if args.comparisons and not args.fixture:
         parser.error("--comparisons is fixture-only; freeze real comparison profiles independently")
     if args.serve_annotations:
@@ -1045,7 +1050,13 @@ def main():
             args.prediction_checkpoint,
         )
     elif args.init_annotations:
-        path = create_annotation_project(Path(__file__).resolve().parents[1], args.init_annotations)
+        kwargs = {"image_ids": tuple(args.annotation_images)} if args.annotation_images else {}
+        path = create_annotation_project(
+            Path(__file__).resolve().parents[1],
+            args.init_annotations,
+            selection_ref=args.selection_ref,
+            **kwargs,
+        )
         report = {"status": "DRAFT_NO_HUMAN_LABELS_YET", "project": str(path)}
     elif args.init_protocols:
         report = write_protocol_templates(args.init_protocols)

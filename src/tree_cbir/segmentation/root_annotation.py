@@ -17,7 +17,9 @@ LAYERS = ("root", "tree", "ground", "background", "ignore", "root_review_roi")
 EDITOR_VERSION = "human-polygon-reference-v1"
 
 
-def create_annotation_project(repo, destination, image_ids=SEEN_CALIBRATION_IDS):
+def create_annotation_project(
+    repo, destination, image_ids=SEEN_CALIBRATION_IDS, *, selection_ref=None
+):
     repo, destination = Path(repo).resolve(), Path(destination).resolve()
     manifest = repo / "outputs/preprocessing/standardization/standardization_manifest.csv"
     source = manifest.read_bytes()
@@ -45,7 +47,12 @@ def create_annotation_project(repo, destination, image_ids=SEEN_CALIBRATION_IDS)
         "schema": "task-c-human-annotations-v1",
         "status": "draft",
         "repo_root": str(repo),
-        "selection": "explicit_seen_development_only_not_held_out",
+        "selection": (
+            "explicit_seen_development_only_not_held_out"
+            if tuple(image_ids) == SEEN_CALIBRATION_IDS
+            else "caller_selected_development_candidates_split_confirmation_pending"
+        ),
+        "selection_ref": selection_ref,
         "annotation_guide": "task-c-label-guide-proposal-v1",
         "editor_version": EDITOR_VERSION,
         "dataset_manifest_sha256": sha256(source).hexdigest(),
