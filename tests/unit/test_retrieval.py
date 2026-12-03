@@ -164,6 +164,88 @@ def test_query_uses_pinned_a_extractor_and_frozen_fit(synthetic_tree_factory):
     assert "root" in evidence.diagnostics  # Missing dependencies remain explicit.
 
 
+def test_frozen_b_fit_adapter_masks_constants_for_query_and_gallery(synthetic_tree_factory):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from tree_cbir.services.retrieval import ExtractorQuery, FrozenFitNormalizer
+
+    scene = synthetic_tree_factory()
+    query = extractor_backend(scene)
+    # Match B's API: a supported constant is valid, but not active for ranking.
+    active = np.ones(38, dtype=bool)
+    active[0] = False
+    fit = SimpleNamespace(
+        feature_profile_id=query.extraction_profile.identity,
+        fit_id=query.ranking_profile.fit_id,
+        active=active,
+        clip_out_of_range=True,
+    )
+    calls = []
+
+    def normalize(values, valid, *, fit, feature_profile_id):
+        calls.append((fit, feature_profile_id, valid.copy()))
+        supported = valid.copy()
+        supported[0] = True  # B retains supported constant validity.
+        values[:] = 0  # A supplied normalizer cannot overwrite the raw trace.
+        return SimpleNamespace(values=values, valid=supported, fit_id=fit.fit_id)
+
+    adapter = FrozenFitNormalizer(fit, query.ranking_profile, normalize)
+    wired = ExtractorQuery(
+        query.extraction_profile, query.registrations, query.ranking_profile, adapter
+    )
+    evidence = wired(scene.rgb)
+    assert len(calls) == 1 and calls[0][0] is fit
+    assert evidence.raw[4] == 0.5 and evidence.record.normalized[4] == 0
+    assert evidence.record.valid[[4, 9]].all() and evidence.record.valid.sum() == 2
+    supported = np.ones(38, dtype=bool)
+    saved = SimpleNamespace(values=np.zeros(38), valid=supported, fit_id=fit.fit_id)
+    candidate = adapter.record("gallery-image", saved)
+    np.testing.assert_array_equal(candidate.valid, query.ranking_profile.active)
+    assert supported.all()  # Converting C's view never changes B's saved validity.
+    saved.values[4] = 1
+    assert candidate.normalized[4] == 0
+    query.ranking_profile.active[4] = False
+    assert adapter.ranking_profile.active[4]  # Configuration is snapshotted.
+
+
+def test_frozen_b_fit_adapter_rejects_wrong_fit_and_unbounded_policy(synthetic_tree_factory):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from tree_cbir.services.retrieval import FrozenFitNormalizer
+
+    query = extractor_backend(synthetic_tree_factory())
+    fit = SimpleNamespace(
+        feature_profile_id=query.extraction_profile.identity,
+        fit_id=query.ranking_profile.fit_id,
+        active=query.ranking_profile.active.copy(),
+        clip_out_of_range=True,
+    )
+    for change, message in [
+        ({"fit_id": "stale"}, "incompatible"),
+        ({"feature_profile_id": "stale"}, "incompatible"),
+        ({"clip_out_of_range": False}, "clipping"),
+        ({"active": np.zeros(38, dtype=bool)}, "unsupported"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            FrozenFitNormalizer(
+                SimpleNamespace(**(vars(fit) | change)), query.ranking_profile, lambda *a, **k: None
+            )
+    adapter = FrozenFitNormalizer(fit, query.ranking_profile, lambda *a, **k: None)
+    saved = SimpleNamespace(values=np.zeros(38), valid=np.ones(38, dtype=bool), fit_id="stale")
+    with pytest.raises(ValueError, match="incompatible"):
+        adapter.record("gallery-image", saved)
+    with pytest.raises(ValueError, match="extraction"):
+        adapter(SimpleNamespace(profile=replace(query.extraction_profile, name="other")))
+    fit.fit_id = "mutated-after-construction"
+    with pytest.raises(ValueError, match="incompatible"):
+        adapter.record("gallery-image", saved)
+
+
 def test_query_adapter_rejects_mixed_profiles_and_normalizer_validity(synthetic_tree_factory):
     from dataclasses import replace
 
@@ -509,3 +591,80 @@ def test_evaluation_records_normalization_io_failure_without_secret_text(gallery
     assert report["failures"] == 1 and report["precision_at_5"] == {"mean": 0, "count": 1}
     assert report["results"][0]["error_type"] == "OSError"
     assert "private-connection-details" not in str(report)
+
+
+def test_b_frozen_gallery_fit_to_c_exact_ranking(tmp_path):
+    """Exercise the published B API when available; never fit on real query data."""
+    import numpy as np
+
+    from tree_cbir.models import ExtractionProfile, ExtractionProfileKind, FeatureExtractionResult
+    from tree_cbir.services.retrieval import FrozenFitNormalizer
+    from tree_cbir.similarity import RankingProfile, rank
+
+    normalization = pytest.importorskip("tree_cbir.normalization")
+    if not hasattr(normalization, "fit_minmax"):
+        pytest.skip(
+            "requires TASK-B's published Min-Max implementation; integration remains blocked"
+        )
+    from tree_cbir.services.dataset import DatasetImage, prepare_gallery_batch
+
+    extraction_profile = ExtractionProfile(
+        "synthetic-b-c-integration", "1", ExtractionProfileKind.FIXTURE, {}
+    )
+    images = tuple(
+        DatasetImage(
+            f"synthetic-{index}",
+            Path(tmp_path) / f"unopened-fixture-{index}.png",
+            "1" * 64,
+            "2" * 64,
+        )
+        for index in range(6)
+    )
+
+    def observation(index):
+        values, valid = np.zeros(38), np.zeros(38, dtype=bool)
+        values[[0, 4, 9]], valid[[0, 4, 9]] = [17, index, index], True
+        return FeatureExtractionResult(values, valid, profile=extraction_profile)
+
+    gallery = prepare_gallery_batch(
+        images,
+        manifest_id="synthetic-b-c-fit-only",
+        profile=extraction_profile,
+        extract=lambda image: observation(int(image.image_id.rsplit("-", 1)[1])),
+    )
+    fit_id = gallery.fit.fit_id
+    bounds = gallery.fit.minimum.copy(), gallery.fit.maximum.copy()
+    profile = RankingProfile(
+        "synthetic-b-c-ranking",
+        extraction_profile.identity,
+        fit_id,
+        gallery.fit.active.copy(),
+        (0.5, 0.5, 0, 0, 0),
+        1,
+        1,
+    )
+    adapter = FrozenFitNormalizer(gallery.fit, profile, normalization.normalize_features)
+    records = tuple(
+        adapter.record(item.image.image_id, item.normalized) for item in gallery.observations
+    )
+    query = observation(2.5)
+    query.values[37], query.valid[37] = 999, True  # No gallery support: never becomes valid.
+    normalized_query = adapter(query)
+    result = rank(normalized_query, records, profile)
+    # Independent exhaustive oracle for these two equally weighted varying dimensions.
+    oracle = sorted(
+        ((1 - abs(2.5 - i) / 5, f"synthetic-{i}") for i in range(6)),
+        key=lambda pair: (-pair[0], pair[1]),
+    )[:5]
+    assert result.status == "ok" and result.eligible_count == 6
+    assert [item.image_id for item in result.matches] == [pair[1] for pair in oracle]
+    assert [item.score for item in result.matches] == pytest.approx([pair[0] for pair in oracle])
+    assert gallery.observations[0].normalized.valid[0]  # B's supported constant is retained.
+    assert not normalized_query.valid[0] and not normalized_query.valid[37]
+    assert all(not record.valid[0] for record in records)
+    query.values[[4, 9]] = 100
+    clipped = adapter(query)
+    np.testing.assert_array_equal(clipped.normalized[[4, 9]], [1, 1])
+    assert gallery.fit.fit_id == fit_id  # Query application never refits the gallery.
+    np.testing.assert_array_equal(gallery.fit.minimum, bounds[0])
+    np.testing.assert_array_equal(gallery.fit.maximum, bounds[1])

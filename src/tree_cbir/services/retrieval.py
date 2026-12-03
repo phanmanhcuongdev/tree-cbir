@@ -49,6 +49,84 @@ class QueryEvidence:
 
 
 @dataclass(frozen=True)
+class FrozenFitNormalizer:
+    """Bridge B's frozen MinMaxFit/NormalizedFeatures API to C's records.
+
+    Supply B's normalize_features function explicitly. This adapter never fits
+    data or imports persistence. B retains valid constant dimensions; C excludes
+    them from ranking with the frozen active mask, for both queries and gallery.
+    """
+
+    fit: object
+    ranking_profile: RankingProfile
+    normalize_features: Callable
+    query_id: str = "query"
+
+    def __post_init__(self):
+        if not callable(self.normalize_features) or not self.query_id.strip():
+            raise ValueError("a normalization function and query identity are required")
+        active = self.ranking_profile.active.copy()
+        active.setflags(write=False)
+        object.__setattr__(self, "ranking_profile", replace(self.ranking_profile, active=active))
+        self._check_fit()
+
+    def _check_fit(self):
+        profile = self.ranking_profile
+        if (self.fit.feature_profile_id, self.fit.fit_id) != (profile.extractor_id, profile.fit_id):
+            raise ValueError("normalization fit and ranking profile are incompatible")
+        active = self.fit.active
+        if (
+            not isinstance(active, np.ndarray)
+            or active.shape != (38,)
+            or active.dtype != bool
+            or np.any(profile.active & ~active)
+        ):
+            raise ValueError("ranking activates dimensions unsupported by the frozen fit")
+        if self.fit.clip_out_of_range is not True:
+            raise ValueError("bounded ranking requires a clipping normalization fit")
+
+    def record(self, image_id, normalized):
+        """Convert a saved B gallery observation without changing fit semantics."""
+        self._check_fit()
+        if normalized.fit_id != self.ranking_profile.fit_id:
+            raise ValueError("normalized observation uses an incompatible fit")
+        values, valid = normalized.values, normalized.valid
+        if (
+            not isinstance(values, np.ndarray)
+            or not isinstance(valid, np.ndarray)
+            or values.shape != (38,)
+            or valid.shape != (38,)
+            or valid.dtype != bool
+        ):
+            raise ValueError("normalization must return 38 values and boolean validity")
+        return Record(
+            image_id,
+            values.copy(),
+            valid & self.ranking_profile.active,
+            self.ranking_profile.extractor_id,
+            self.ranking_profile.fit_id,
+        )
+
+    def __call__(self, extraction: FeatureExtractionResult) -> Record:
+        self._check_fit()
+        if (
+            extraction.profile is None
+            or extraction.profile.identity != self.ranking_profile.extractor_id
+        ):
+            raise ValueError("query extraction and normalization fit are incompatible")
+        normalized = self.normalize_features(
+            extraction.values.copy(),
+            extraction.valid.copy(),
+            fit=self.fit,
+            feature_profile_id=extraction.profile.identity,
+        )
+        record = self.record(self.query_id, normalized)
+        if np.any(record.valid & ~extraction.valid):
+            raise ValueError("normalizer invented valid query dimensions")
+        return record
+
+
+@dataclass(frozen=True)
 class ExtractorQuery:
     """Adapt A's pinned extractor to B's supplied frozen-fit normalizer.
 
