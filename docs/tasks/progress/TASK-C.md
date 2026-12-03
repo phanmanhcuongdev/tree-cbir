@@ -6,7 +6,7 @@
 | --- | --- |
 | Task ID | TASK-C |
 | Ownership status | Workspace user identified TASK-C as their package. Shared task index still records UNASSIGNED; no named ownership or project-owner approval entry was added. |
-| Current branch | `feature/root-context`, based on merged `origin/develop` `23a9e3c`. The user authorized Stage I publication on 2026-12-03; publication target is `origin/feature/root-context`. |
+| Current branch | Published `feature/root-context`, tracking `origin/feature/root-context`, based on merged `develop` `23a9e3c`. User-authorized Stage I push succeeded and remote head `4b8e1d9` was verified on 2026-12-03; later documentation commits preserve the code checkpoint below. [Branch](https://github.com/phanmanhcuongdev/tree-cbir/tree/feature/root-context). |
 | Last completed subtask | TC-01 through TC-04 have synthetic evidence. Added C's M1 callbacks, integration with A's orchestrator/Hybrid, query adapter, JSON trace and batch-evaluation preparation. These do not close Stage II. |
 | Next incomplete subtask | TC-05: obtain checksum-matching DATA-STD/RAW, an approved development split and independent root/context references; then consume accepted B masks and evaluate the frozen candidate with A's trunk. |
 | Completed acceptance criteria | Stage I fixture checkpoints TC-01 to TC-04. Real-image and integrated acceptance remain open. |

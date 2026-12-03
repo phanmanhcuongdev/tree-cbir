@@ -519,3 +519,14 @@ explicitly unavailable. C's proposal for B remains
 identity, frozen fit ID and a complete candidate read. A/B should review those
 interfaces before production M2/M3 integration. The PR base is `develop`; no direct
 push or merge to `develop`/`main` is part of this publication.
+
+Publication succeeded with
+`git -c credential.interactive=false push --set-upstream origin feature/root-context`.
+GitHub created the remote branch and local upstream tracking was set. A separate
+`git ls-remote --heads origin refs/heads/feature/root-context` confirmed published
+head `4b8e1d900e07e2ea05febb696361b148cf0eb2f0` exactly matched local HEAD. The
+following documentation-only confirmation retains code checkpoint `4ea65f4`.
+Remote verification is also recorded locally in `publication_result.json`.
+No PR was opened or merged by this push. Teammates can review the
+[published branch](https://github.com/phanmanhcuongdev/tree-cbir/tree/feature/root-context)
+or prepare a [PR against develop](https://github.com/phanmanhcuongdev/tree-cbir/compare/develop...feature/root-context?expand=1).
