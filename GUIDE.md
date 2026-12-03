@@ -42,6 +42,8 @@ For a clean-checkout unit regression, record the two private-artifact cases as b
 For data-dependent work, follow the [dataset and artifact setup](docs/dataset_setup.md). For integration, use a [local isolated PostgreSQL database](docs/database.md#local-isolated-database), then the [test tiers](docs/testing.md#test-tiers-and-commands). The [quickstart](docs/agent_quickstart.md) has copy-ready agent prompts.
 ## Spatial-gradient gallery
 
+For a clean checkout of the frozen release, use the [standalone setup and demo](docs/academic-release.md). The commands below refer to the original multi-worktree experiment layout.
+
 Configure `DATABASE_URL` for an isolated PostgreSQL/pgvector service. In a redesign worktree, set `PYTHONPATH=src` and use your existing Python environment. The paths below assume the authorized dataset is mounted at the parent workspace's `data/standardized` and this checkout lives in `outputs/redesign-worktree`.
 
 ```powershell

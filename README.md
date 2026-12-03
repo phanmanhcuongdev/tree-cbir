@@ -1,5 +1,7 @@
 # tree-cbir
 
+**DEVELOPMENT FROZEN · 04/12/2026.** This academic release implements the 108-feature method described in the submitted Báo cáo 2. The original 38-feature design from Báo cáo 1 remains available for comparison. Start with the [frozen release and demo guide](docs/academic-release.md).
+
 Local multimedia database course project for storing and retrieving mature woody-tree images. The owner-authorized redesign uses 108 spatial-gradient features, a separate PostgreSQL gallery and exact ranked search in Streamlit. See the [redesign workflow](GUIDE.md#spatial-gradient-gallery), [descriptor specification](docs/feature_spec.md#spatial-gradient-108-v1) and [design decisions and measured limits](docs/design-evolution.md).
 
 ## Historical X0–X37 baseline

@@ -1,5 +1,7 @@
 # Status
 
+**DEVELOPMENT FROZEN · 04/12/2026.** The [academic release](academic-release.md) corresponds to Báo cáo 2. The historical records below describe prior development and verification.
+
 ## Redesign
 
 The owner-authorized `codex/data-driven-redesign` branch preserves `d8ef9db` and adds the 108-position [spatial-gradient profile](feature_spec.md#spatial-gradient-108-v1), a PostgreSQL schema dedicated to its snapshots, exact ranking and the corresponding Streamlit mode. The technical corpus is 507 candidates, with 505 stored gallery rows and two separate functional queries. See [design evolution](design-evolution.md) and `outputs/redesign` in the parent workspace for frozen comparisons and query evidence. The [manual acceptance guide](manual-acceptance.md) and [algorithm explanation](algorithm-explanation.md) cover the explainability mode. Academic corpus eligibility, unseen external testing and owner acceptance remain open.
