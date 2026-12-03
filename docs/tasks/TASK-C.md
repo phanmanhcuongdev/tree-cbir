@@ -49,8 +49,10 @@ the pinned-extractor query adapter, exact scalar ranking oracle, downloadable
 JSON trace and evaluation/fixed-comparison runner have synthetic integration
 evidence. See the [M1 handoff](../logs/TASK-C.md#2026-12-03--develop-sync-and-c-m1-consumer-handoff).
 TC-05–TC-07 remain unchecked: no real-quality or production-gallery acceptance
-follows from those fixtures, and the supplied 449-file local collection does not
-match the accepted P02 manifest.
+follows from those fixtures. The initial unverified 449-file collection was
+removed at the user's request. A later incoming DATA-STD folder now matches all
+507 accepted output hashes and is restored locally; quality references,
+protocol approvals and accepted M2/M3 are still pending.
 
 - [ ] **TC-05** Wire accepted trunk and canopy/branch metadata into roots/context with A. Verify the intended fallback on actual images, freeze/compare component candidates on development data, and publish root/context quality and limitations to **M2**. Keep the canonical root exclusion and isolate context failure.
 - [ ] **TC-06** Replace query and gallery doubles with the M2 extractor and B's M3 database/normalization. Check gallery and fit compatibility, complete eligible search, same preprocessing, exact oracle results, and real trace reproducibility. Record the ranking profile after owner sign-off and keep fixtures from production output.

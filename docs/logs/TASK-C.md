@@ -706,3 +706,86 @@ owner-approved settings and accepted M2/M3 followed by C's real-image work. Root
 and context registrations remain fixture-only on purpose; ranking/annotation
 proposals remain pending owner review. This audit does not claim real-image or
 full-package acceptance. Only the audit log/progress are updated and published.
+
+## 2026-12-03 — Verified DATA-STD arrival and seen-image runtime diagnostic
+
+The user supplied a new `ảnh/standardized` folder. Read-only audit found exactly
+507 JPEG images, each matching an accepted `output_sha256` in the P02 manifest;
+all 507 expected output records are present and no input image is unmatched.
+470 files also equal the historical source hash; the other 37 are the accepted
+transformed outputs. This is the correct DATA-STD corpus, distinct from the
+previously removed 449-file collection. No original/source archive was supplied.
+
+Preflight checked all destination paths and refused differing existing files.
+Copied the 507 files byte-for-byte into ignored `data/standardized/`, preserving
+the incoming folder and the tracked acceptance manifest. All images are JPEG,
+RGB and 768x1024, passed image integrity checks and matched output hashes again
+after copying. The official repository verifier then returned exit 0:
+
+```powershell
+./.venv/Scripts/python.exe scripts/verify_dataset.py
+# PASS: 507 standardized JPEG RGB images match the manifest
+```
+
+Added only the incoming folder to repository-local `.git/info/exclude` so image
+binaries are not accidentally published; A's shared `.gitignore` was unchanged.
+No images, masks or annotation artifacts were staged. Evidence is local in
+`outputs/evaluation/task_c_dataset_2026-12-03/`: `incoming_audit.json`,
+`restoration.json` and `verify_dataset.log`.
+
+### Runtime-only development diagnostic
+
+The dataset transfer contains no annotation or split metadata. To avoid selecting
+unknown holdout images, used only the six already published, historically seen
+AUTO calibration cases: 1.jpg, 10.jpg, 100.jpg, 101.jpg, 102.jpg and 103.jpg, as
+documented in `outputs/trunk/p03_2_auto/final_summary.md`. No sealed bundle or
+holdout identity list was opened. No image names or labels reached production
+inference; IDs select the offline development run only.
+
+Before inference, saved `seen_runtime/freeze.json` with exact image hashes,
+selection-source hash, component pins and configuration. Reused A's unchanged
+Hybrid adapter and C's unchanged basal-bark candidate parameters (4/1/4 trunk
+widths, Lab distance 5; measurement 0.25-width anchor/minimum departure 1 px).
+The context diagnostic explicitly uses an **unvalidated/unreliable** lower-quarter
+ROI and no approved color predicates. B canopy/branch providers are omitted and
+their states remain unavailable. The overall profile kind is FIXTURE, explicitly
+an unaccepted development/runtime profile on verified real RGB inputs; it is not
+a synthetic-image run, accepted production profile or real-quality evaluation.
+
+Reproduction requires the local untracked frozen diagnostic script/evidence:
+
+```powershell
+./.venv/Scripts/python.exe outputs/evaluation/task_c_dataset_2026-12-03/run_seen_diagnostic.py
+```
+
+The runner exclusive-creates `seen_runtime`; preserve that immutable result and
+use a new same-depth evidence directory for a separately identified rerun. Its
+source, freeze, output traces/masks and checksum manifest are local artifacts;
+they can be transferred through the approved internal evidence channel if needed.
+
+Observed results:
+
+- **6/6** cases completed without runtime failure and returned 38 finite values
+  plus 38 validity flags. Context excluded every returned known trunk/root
+  positive with no detected overlap (this is a structural prediction-mask check,
+  not comparison against independent tree references).
+- Roots: **2 PARTIAL, 4 UNCERTAIN**; **0/6** have valid root measurements. Context:
+  **6 UNCERTAIN**, **0/6** have valid context measurements. The conservative guards
+  were retained. On these cases only X4–X7 were valid for two trunk observations;
+  other slices stayed invalid. Runtime success does not establish useful root
+  detection or satisfactory feature coverage.
+- Per-case wall times were approximately 2.59, 3.93, 4.52, 2.41, 4.07 and 8.74 s;
+  median 4.00 s. These include preprocessing/extraction and mask artifact writes,
+  exclude the dataset restoration, use a single seen sample run, and are not a
+  production timing benchmark or a comparison to A's historical timing boundary.
+- No segmentation quality/relevance scores were computed. The summary explicitly
+  retains `quality_gate: BLOCKED`, null reference masks and no production approval.
+  No algorithm was changed or selected: **0 improvement rounds used**.
+
+The image prerequisite is now **PASS**. TC-05 quality verification still needs
+independently authored root/ground/background reference masks, visibility/ignore
+judgments and an approved protocol; this is C's evaluation preparation, not an
+extra image format or a requirement to substitute A's trunk labels. Actual M2/M3
+and owner decisions remain pending. Code checkpoint is still `f5fe254`; no
+production source or dependency changed, so earlier synthetic regression evidence
+is retained without repeating unrelated tests.
