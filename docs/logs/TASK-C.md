@@ -1282,3 +1282,116 @@ bottom-quarter/unapproved-color diagnostic cannot serve as a finished C method.
 Do not report TC-05 as done, or claim all remaining work is merely awaiting pushes.
 TC-06/TC-07 production evidence remains blocked on accepted M2/M3. No additional
 human reviewer is required; user's self-review and 333.jpg inspected ROI persist.
+
+## 2026-12-03 — Completion audit, estimated candidates and persistent query UI
+
+User requests all remaining C work and preparation for their own Git push.
+Resumed clean `778a383`, fetched origin; A/develop and B producer remain at the
+same published revisions. Latest code is committed locally for the user to push;
+no further remote push, develop/main merge or producer-owned edits are included.
+
+### TC-05-P2 bounded implementation
+
+Added `root_fallback.py` and `context_region.py`, extended root candidate/callback
+and the owned development runner. The optional estimator uses the largest
+supported connected visible trunk component, its lowest supported point and
+median lower-band row width. Support limits/fractions are explicit immutable
+configuration; empty, sparse and excessively wide observations abstain. Estimated
+geometry never replaces A's measured geometry or modifies its arrays. Candidate
+roots use the same connected basal CIELAB rule and unchanged distance setting.
+The estimated context boundary uses the visible foot/width with an explicitly
+labeled fixed fallback. ROI reliability stays false. Known A/B/C positives are
+still excluded from both context regions.
+
+Strict callback revision 2 remains the default. Opt-in revision 3 is fixture-only
+and pins estimator configuration. Nonempty candidates remain PARTIAL/UNCERTAIN;
+all dependent real feature validity remains false. No measured geometry,
+confirmed absence, calibrated color rule or production quality was fabricated.
+Candidate code checkpoint: `b89bd6c`.
+
+Before running, froze `experiment_plan.json`: one candidate only, existing six
+already-exposed local images, unchanged source/reference masks and B defaults,
+no parameter tuning or new holdout identities. Formal split/protocol remains
+unconfirmed; the comparison is exploratory and cannot qualify acceptance. This
+is **meaningful method round 1/3**, not another zero-round tooling change.
+
+Ran in a new detached B+C worktree, preserving both earlier combined worktrees:
+
+```powershell
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe scripts/evaluate.py --development-components E:/Projects/HCSDLDPT/outputs/evaluation/task_c_annotation_2026-12-03/replacement_project/project.json --runtime-output ../candidate_runtime --producer-ref 88272b8277e680a7e368aac89beaee5f6f915628 --estimated-root-fallback --estimated-ground
+```
+
+**6 completed, 0 runtime failures**; 6 PARTIAL root candidates, 6 UNCERTAIN context
+observations; **all 38 feature positions remain invalid**. Median run boundary
+5.112 s (same preprocessing/extraction/mask-write boundary as the previous ABC
+runner). The private comparison script reuses the exact frozen manually derived
+domains: ground IoU **0.5709 to 0.6843** (n=4), background **0.2715 to 0.3958**
+(n=3). On 333.jpg the candidate recovers **2/16,393** supported root pixels,
+FN=16,391, IoU/recall=0.000122, Dice=0.000244. Other five references are unknown;
+there are **0 verified-negative root cases**. Precision's defined value on this
+tiny, incomplete domain must not be advertised as high-quality detection.
+
+Keep/drop decision: retain the opt-in implementation as an explicit experimental
+candidate, **do not select/promote it as the production method**, keep the strict
+default and stop additional label-driven rounds until adequate positive/negative
+references and split/protocol are available. No parameter was retuned after
+seeing these results. Improved coarse context overlap does not complete TC-05.
+
+### TC-04-R UI correctness
+
+Previously the query result was rendered only inside the search-button branch,
+so a Streamlit rerun could remove the result/trace. Session state now retains a
+completed result across reruns and keys it to query bytes, mode, gallery resource,
+ranking profile and small-gallery choice. Changed context or failed search clears
+the old result. Missing real backend clears cached results and does not fall back
+to a fixture. Both fixture and production-shaped test-backend flows are covered.
+UI checkpoint: `690d791`.
+
+The initial extended UI test incorrectly assumed the nearest result for synthetic
+query size 25 was tree-22; the actual full-vector result is tree-28. Corrected
+the test to use an exact known gallery image (size 28), giving an unambiguous UI
+input-change expectation rather than weakening ranking. Final tests pass; the
+initial failed XML is preserved separately.
+
+### Checks and release audit
+
+```powershell
+# Main C geometry/math selectors:
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_candidate.py tests/unit/test_root_component.py tests/unit/test_context_component.py tests/unit/test_context_features.py tests/unit/test_root_features.py --junitxml=outputs/evaluation/task_c_completion_2026-12-03/geometry_tests.xml
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_demo_ui.py --junitxml=outputs/evaluation/task_c_completion_2026-12-03/ui_tests_final.xml
+# In the detached combined worktree, with its src on PYTHONPATH:
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_candidate.py tests/unit/test_root_component.py tests/unit/test_root_features.py tests/unit/test_context_component.py tests/unit/test_context_features.py tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_retrieval.py tests/unit/test_normalization.py tests/unit/test_canopy_segmentation.py tests/unit/test_branch_segmentation.py --junitxml=../combined_tests.xml
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=../unit_regression.xml
+./.venv/Scripts/python.exe -m pip check
+./.venv/Scripts/python.exe -m ruff check .
+./.venv/Scripts/python.exe -m ruff format --check .
+```
+
+Results: geometry **40 passed**, 3.88 s; UI **3 passed**, 6.67 s; combined focused
+**97 passed**, 11.31 s; available combined unit regression **292 passed**,
+**2 deselected/BLOCKED**, 43.30 s. The two unavailable A private artifact tests
+were not opened or relabeled successful. `pip check` PASS; repo lint PASS;
+formatting on all 10 changed C Python paths PASS. Whole-repo format check exits 1
+only for an existing A-owned Python code fence in `docs/module_contract.md:125`;
+154 other files formatted. Git verifies that file is unchanged from HEAD. Route
+its formatting through A; do not modify shared documentation without ownership.
+`git diff --check` PASS. DATABASE_URL is unset (only its presence was inspected,
+not credentials); DB/gallery acceptance is BLOCKED, not simulated.
+
+Evidence: `outputs/evaluation/task_c_completion_2026-12-03/` contains the frozen
+plan/runtime, fixed-domain comparison, comparison script, all test XMLs and hash
+ledger. Final inference source hashes match the executed frozen snapshot; app
+and UI test hashes are recorded separately. Candidate comparison SHA-256:
+`9b243cda16b13409c045842fbfd8e03d95607682c376f3f8e28f1e3e0ee42a18`.
+Evidence ledger SHA-256:
+`8352493913009710f97be6e67c41cd2bcf15c31f4d11cd6bdbad5fce7a985d24`.
+No actual image, annotation, derivative mask, private test data, secret or
+detached worktree is staged for publication.
+
+The completed handoff matrix in TASK-C.md records every remaining deliverable:
+mathematical/fixture implementation is verified; root quality is still insufficient;
+C context profile/real-image qualification and owner decisions remain open; A
+needs accepted production extraction/provider evidence, B needs accepted M3,
+complete reads and connection/replay, and C then needs independent relevance
+evaluation/demo. No separate reviewer is requested. TC-05/TC-06/TC-07 stay open;
+neither PASS nor LIMITED is invented to satisfy the requested completion wording.

@@ -70,6 +70,13 @@ remain open):
 - [x] **TC-07-P** Implement frozen retrieval protocol validation/execution,
   versioned ranking serialization and draft protocol/config generation. Draft
   proposals await owner review and real-data calibration.
+- [x] **TC-05-P2** Implement opt-in estimated root/base and lower-ground
+  candidates, preserve estimated quality/invalid feature guards, and freeze one
+  bounded development comparison. This completes the experimental implementation,
+  not AC-Q-ROOT/CONTEXT or production qualification.
+- [x] **TC-04-R** Keep completed query results across UI reruns and invalidate
+  them when the query, gallery/profile, mode or candidate set changes. Verify
+  successful, degraded and error paths without stale matches.
 
 ## Acceptance, evidence and handoff
 
@@ -438,3 +445,65 @@ root observations, a justified ground ROI/color profile and formal real-image
 validation, in addition to accepted upstream providers. Publishing code alone
 does not resolve those quality/semantic gates. See the latest log for replay,
 test evidence and owner-specific handoff.
+
+### Completion checkpoint and bounded candidate — 2026-12-03
+
+Latest local code: estimated candidates `b89bd6c`; UI persistence `690d791`.
+These commits are prepared on `feature/root-context` for the user to push.
+No develop/main merge or automatic production promotion is included.
+
+The strict root callback remains the default. Opt-in development flags
+`--estimated-root-fallback --estimated-ground` add a largest-supported visible
+trunk-component estimator, lower-band median width and visible-foot anchor.
+These are explicitly **estimated**, not measured biological geometry. The root
+search still uses attached basal bark-color pixels. The ground boundary is a
+provisional visible-foot/width rule with a disclosed fixed fallback; it never
+asserts a reliable horizon. All known tree/root masks remain excluded. Source
+images, upstream masks, annotations and earlier results are unchanged.
+
+The opt-in root callback is revision 3; strict revision 2 is retained. Both
+remain FIXTURE-only. Estimated observations cannot make X20–X25 valid or enable
+confirmed absence. Ground/context validity remains blocked without trusted ROI
+and exclusion evidence. No HSV thresholds, owner decisions or measured flags
+were invented to create a usable production vector.
+
+One predeclared candidate round used the six already-exposed local cases, with
+the same frozen coarse reference domains and unchanged B defaults. Full formal
+split confirmation remains pending, so this is not an independent test or
+production calibration. Parameters were not adjusted after observing results.
+It completed 6/6 images: root candidates PARTIAL in all six, context UNCERTAIN,
+all 38 positions still invalid. Ground macro IoU changed 0.5709 to 0.6843 (n=4),
+background 0.2715 to 0.3958 (n=3). On the single inspected positive root example,
+333.jpg, only 2 of 16,393 supported root pixels were recovered (IoU 0.000122).
+There are no verified-negative root examples. Do not advertise this as successful
+root detection or enable the candidate by default. Keep it experimental and stop
+further label-driven rounds until adequate reference/split evidence is available.
+Budget used: **1/3 meaningful rounds**, 0 parameter-tuning passes.
+
+The UI now persists a successful result/trace across reruns. Query bytes, mode,
+gallery identity, ranking profile and small-gallery selection invalidate old
+results; a failed query cannot resurrect them. Fixture and supplied real-backend
+paths both have interaction tests. No cache or fixture is substituted for a
+missing production backend.
+
+#### Final checklist for the current checkpoint
+
+| Deliverable | Verified status | Remaining requirement / accountable task |
+| --- | --- | --- |
+| X20–X37 measurement math, validity, clipping, exclusions | PASS on fixtures | Actual-image qualified regions still required (C, with A/B inputs). |
+| Exact ranking, fit/profile compatibility, missingness, ties | PASS on fixtures; actual B normalization API consumed | Accepted complete gallery/fit read snapshot (B), accepted query extractor (A). |
+| Upload, results, diagnostics, trace download, degraded/error UI | PASS on fixtures and production-shaped test backend, including reruns | Actual unseen-query demo over accepted real gallery (C after M2/M3). |
+| Actual A/B/C callback wiring | PASS on six-image development runtime and combined contracts | Quality/provider acceptance remains pending; runtime success alone is insufficient. |
+| Root detection quality | NOT ACCEPTED: single coarse positive, almost completely missed; no verified negatives | C method qualification and proper positive/negative evaluation; A's supported base/width or an accepted fallback. |
+| Ground/background quality | PARTIAL exploratory overlaps only | C ROI/color/coverage policy, qualified exclusions and approved evaluation protocol. |
+| PostgreSQL/gallery M3 | BLOCKED: no configured DATABASE_URL or accepted full read snapshot | B supplies accepted gallery/fit, complete candidate reads and reproducible connection/replay. C does not invent SQL/ingestion. |
+| Held-out Precision@5, recall, ablations, latency and M4 | BLOCKED | C runs after accepted M2/M3, frozen split/ranking and real relevance judgments. |
+| Available combined unit regression | PASS: 292 passed, 2 private A cases deselected/BLOCKED | A/custodian supplies private fixtures to the authorized runner. |
+| Dependencies / lint / owned formatting | PASS | Whole-repo format check flags an unchanged A-owned code fence in docs/module_contract.md; route its formatting through A. |
+| TC-05 / TC-06 / TC-07 / release acceptance | OPEN | Do not mark complete or LIMITED without the required evidence/owner decision. |
+
+This matrix is the handoff for the user's requested completion audit. It
+supersedes any earlier impression that all independent requirements or the whole
+package were finished. Source and partial evidence are reviewable; academic
+acceptance is not fabricated to satisfy a clean checklist. See the latest task
+log/progress for commands, hashes and the next action.
