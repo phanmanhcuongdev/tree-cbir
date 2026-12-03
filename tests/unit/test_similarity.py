@@ -123,3 +123,25 @@ def test_all_five_groups_match_independent_exhaustive_scalar_reference():
         rtol=0,
         atol=1e-12,
     )
+
+
+def test_ranking_serialization_freezes_the_actual_policy():
+    from tree_cbir.similarity import (
+        ranking_profile_data,
+        ranking_profile_digest,
+        ranking_profile_from_data,
+    )
+
+    query, profile = inputs()
+    payload = ranking_profile_data(profile)
+    restored = ranking_profile_from_data(payload)
+    assert ranking_profile_digest(restored) == ranking_profile_digest(profile)
+    assert rank(query, [replace(query, image_id="candidate")], restored) == rank(
+        query, [replace(query, image_id="candidate")], profile
+    )
+    assert ranking_profile_digest(replace(profile, min_pair_coverage=0.5)) != (
+        ranking_profile_digest(profile)
+    )
+    for field, value in (("active", [1] * 38), ("metric", "other"), ("fit_id", "")):
+        with pytest.raises(ValueError):
+            ranking_profile_from_data({**payload, field: value})

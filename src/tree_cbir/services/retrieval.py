@@ -1,8 +1,12 @@
 """Image query orchestration and an explicitly selected synthetic demo backend."""
 
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
+from hashlib import sha256
+from importlib import import_module
 from io import BytesIO
+from types import MappingProxyType
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -21,6 +25,7 @@ from ..models import (
     AlgorithmVersion,
     ComponentState,
     ExtractionProfile,
+    ExtractionProfileKind,
     FeatureExtractionResult,
     RGBImage,
     SegmentationResult,
@@ -29,7 +34,7 @@ from ..models import (
 from ..preprocessing import preprocess_image
 from ..segmentation.context import observe_context
 from ..segmentation.root import observe_roots
-from ..similarity import RankingProfile, Record, SearchResult, rank
+from ..similarity import RankingProfile, Record, SearchResult, rank, ranking_profile_data
 from ..utils.color import rgb_to_gray
 from ..utils.edges import canny
 
@@ -77,21 +82,116 @@ class ExtractorQuery:
         extraction = extract_features(
             rgb, profile=self.extraction_profile, registrations=self.registrations
         )
-        record = replace(self.normalize(extraction))
+        raw, raw_valid = extraction.values.copy(), extraction.valid.copy()
+        try:
+            record = replace(self.normalize(extraction))
+        except Exception as error:
+            raise RuntimeError(f"Không chuẩn hóa được truy vấn ({type(error).__name__}).") from None
         if (record.extractor_id, record.fit_id) != (
             self.extraction_profile.identity,
             self.ranking_profile.fit_id,
         ):
             raise ValueError("normalizer returned an incompatible extractor or fit")
-        if np.any(record.valid & ~(extraction.valid & self.ranking_profile.active)):
+        if np.any(record.valid & ~(raw_valid & self.ranking_profile.active)):
             raise ValueError("normalizer invented valid or inactive query dimensions")
         return QueryEvidence(
-            extraction.values,
-            extraction.valid,
+            raw,
+            raw_valid,
             record,
             dict(extraction.masks),
             extraction.diagnostics,
         )
+
+
+@dataclass(frozen=True)
+class RetrievalBackend:
+    """C's read boundary for a supplied production M2/M3 snapshot.
+
+    The team factory supplies accepted providers, B's frozen-fit normalizer,
+    complete candidate reads and an image reader. C neither implements SQL nor
+    invents normalization parameters. Constructing this object is not release
+    approval; data/profile acceptance remains the owner's responsibility.
+    """
+
+    query: ExtractorQuery
+    records: tuple[Record, ...]
+    gallery_id: str
+    image_sha256: Mapping[str, str]
+    read_image: Callable[[str], bytes]
+
+    def __post_init__(self):
+        if not isinstance(self.query, ExtractorQuery):
+            raise ValueError("backend requires a pinned ExtractorQuery")
+        if self.query.extraction_profile.kind != ExtractionProfileKind.PRODUCTION:
+            raise ValueError("real gallery mode rejects fixture extraction profiles")
+        if not self.gallery_id.strip() or not callable(self.read_image):
+            raise ValueError("backend requires gallery identity and image reader")
+        records = tuple(
+            replace(record, normalized=record.normalized.copy(), valid=record.valid.copy())
+            for record in self.records
+        )
+        identifiers = {record.image_id for record in records}
+        if not records or len(identifiers) != len(records):
+            raise ValueError("expected a nonempty complete gallery with unique IDs")
+        hashes = dict(self.image_sha256)
+        if set(hashes) != identifiers or any(
+            not isinstance(value, str)
+            or len(value) != 64
+            or any(c not in "0123456789abcdef" for c in value)
+            for value in hashes.values()
+        ):
+            raise ValueError("gallery image hashes must cover exactly the candidate IDs")
+        profile = self.query.ranking_profile
+        if any(
+            (record.extractor_id, record.fit_id) != (profile.extractor_id, profile.fit_id)
+            for record in records
+        ):
+            raise ValueError("mixed extractor/fit versions in gallery snapshot")
+        for record in records:
+            record.normalized.flags.writeable = False
+            record.valid.flags.writeable = False
+        object.__setattr__(self, "records", records)
+        object.__setattr__(self, "image_sha256", MappingProxyType(hashes))
+
+    @property
+    def profile(self) -> RankingProfile:
+        return self.query.ranking_profile
+
+    def image_bytes(self, image_id: str) -> bytes:
+        if image_id not in self.image_sha256:
+            raise ValueError("image is outside the published gallery")
+        try:
+            source = self.read_image(image_id)
+        except Exception as error:
+            raise RuntimeError(f"Không đọc được ảnh từ kho ({type(error).__name__}).") from None
+        if (
+            not isinstance(source, bytes)
+            or sha256(source).hexdigest() != self.image_sha256[image_id]
+        ):
+            raise ValueError("gallery image does not match its published SHA-256")
+        return source
+
+
+def load_backend(spec: str | None = None) -> RetrievalBackend | None:
+    """Load an explicitly configured local factory; no fixture/SQL fallback."""
+    spec = os.environ.get("TREE_CBIR_BACKEND", "") if spec is None else spec
+    if not spec:
+        return None
+    module, separator, factory = spec.partition(":")
+    if (
+        not separator
+        or not factory.isidentifier()
+        or not all(p.isidentifier() for p in module.split("."))
+    ):
+        raise ValueError("backend setting must be a local module:factory")
+    try:
+        backend = getattr(import_module(module), factory)()
+    except Exception as error:
+        # Do not render connection strings, credentials or internal exception text.
+        raise RuntimeError(f"Không tải được kho ảnh M2/M3 ({type(error).__name__}).") from None
+    if not isinstance(backend, RetrievalBackend):
+        raise ValueError("backend factory must return RetrievalBackend")
+    return backend
 
 
 def retrieve(source, *, extract, gallery, profile):
@@ -113,6 +213,7 @@ def build_query_trace(evidence: QueryEvidence, result: SearchResult, profile: Ra
     )
     return {
         "ranking": {
+            **ranking_profile_data(profile),
             "profile": profile.profile_id,
             "extractor": profile.extractor_id,
             "fit": profile.fit_id,

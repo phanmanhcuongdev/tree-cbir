@@ -1,6 +1,8 @@
 """Exact Top-5 over normalized records using the experimental A22/A23 policy."""
 
+import json
 from dataclasses import dataclass
+from hashlib import sha256
 from math import fsum, isclose
 
 import numpy as np
@@ -54,6 +56,59 @@ class RankingProfile:
             0 <= t <= 1 for t in (self.min_query_coverage, self.min_pair_coverage)
         ):
             raise ValueError("invalid morphology weights or coverage")
+
+
+def ranking_profile_data(profile: RankingProfile) -> dict:
+    """Serialize the scoring policy, not an approval or a normalization fit."""
+    return {
+        "schema": "task-c-ranking-v1",
+        "metric": "bounded-mae-with-unit-missing-cost-v1",
+        "profile_id": profile.profile_id,
+        "extractor_id": profile.extractor_id,
+        "fit_id": profile.fit_id,
+        "active": profile.active.tolist(),
+        "weights": list(profile.weights),
+        "min_query_coverage": profile.min_query_coverage,
+        "min_pair_coverage": profile.min_pair_coverage,
+    }
+
+
+def ranking_profile_from_data(data: dict) -> RankingProfile:
+    if not isinstance(data, dict):
+        raise ValueError("ranking configuration must be an object")
+    if data.get("schema") != "task-c-ranking-v1" or data.get("metric") != (
+        "bounded-mae-with-unit-missing-cost-v1"
+    ):
+        raise ValueError("unsupported ranking schema or metric")
+    active = data.get("active")
+    if (
+        not isinstance(active, list)
+        or len(active) != 38
+        or any(type(v) is not bool for v in active)
+    ):
+        raise ValueError("active must contain exactly 38 JSON booleans")
+    for key in ("profile_id", "extractor_id", "fit_id"):
+        if not isinstance(data.get(key), str) or not data[key].strip():
+            raise ValueError("missing ranking identity")
+    try:
+        return RankingProfile(
+            data["profile_id"],
+            data["extractor_id"],
+            data["fit_id"],
+            np.array(active, dtype=bool),
+            tuple(data["weights"]),
+            data["min_query_coverage"],
+            data["min_pair_coverage"],
+        )
+    except (KeyError, TypeError) as error:
+        raise ValueError("incomplete ranking configuration") from error
+
+
+def ranking_profile_digest(profile: RankingProfile) -> str:
+    payload = json.dumps(
+        ranking_profile_data(profile), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)

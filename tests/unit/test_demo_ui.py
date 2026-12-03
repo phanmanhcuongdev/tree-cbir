@@ -30,3 +30,27 @@ def test_modes_and_degraded_run():
     assert len(page.dataframe) == 2
     page.radio[0].set_value("Kho ảnh thật").run()
     assert not page.exception and "M2" in page.info[0].value
+
+
+def test_real_ui_can_consume_an_injected_backend_without_fixture_fallback(
+    monkeypatch, synthetic_tree_factory
+):
+    from test_retrieval import production_shaped_backend
+
+    from tree_cbir.services import retrieval
+
+    backend = production_shaped_backend(synthetic_tree_factory())
+    monkeypatch.setenv("TREE_CBIR_BACKEND", "ui_test_backend:create")
+    monkeypatch.setattr(retrieval, "load_backend", lambda spec: backend)
+    page = AppTest.from_file(
+        str(Path(__file__).resolve().parents[2] / "app.py"), default_timeout=30
+    ).run()
+    page.radio[0].set_value("Kho ảnh thật").run()
+    assert not page.exception and len(page.checkbox) == 0
+    page.button[0].click().run()
+    assert page.warning and "chọn ảnh" in page.warning[0].value
+    page.file_uploader[0].upload("query.png", fixture_png(25), "image/png")
+    page.button[0].click().run()
+    assert not page.exception and not page.error
+    assert page.dataframe[1].value["Ảnh"].nunique() == 5
+    assert page.dataframe[1].value.iloc[0]["Ảnh"] == "candidate-5"

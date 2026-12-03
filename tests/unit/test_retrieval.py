@@ -246,3 +246,266 @@ def test_evaluation_rejects_leakage_and_partial_judgments_are_unavailable(galler
                 profile=gallery.profile,
                 gallery_hashes=hashes,
             )
+
+
+def production_shaped_backend(scene):
+    """Synthetic test double for the production boundary, not an accepted M2/M3."""
+    from dataclasses import replace
+    from hashlib import sha256
+
+    import numpy as np
+
+    from tree_cbir.models import ExtractionProfileKind
+    from tree_cbir.services.retrieval import RetrievalBackend
+    from tree_cbir.similarity import Record
+
+    original = extractor_backend(scene)
+    profile = replace(original.extraction_profile, kind=ExtractionProfileKind.PRODUCTION)
+    ranking = replace(original.ranking_profile, extractor_id=profile.identity)
+
+    def normalize(extraction):
+        return Record(
+            "query",
+            extraction.values.copy(),
+            extraction.valid.copy(),
+            profile.identity,
+            ranking.fit_id,
+        )
+
+    query = replace(
+        original,
+        extraction_profile=profile,
+        ranking_profile=ranking,
+        registrations=tuple(
+            replace(r, kind=ExtractionProfileKind.PRODUCTION) for r in original.registrations
+        ),
+        normalize=normalize,
+    )
+    records = tuple(
+        Record(
+            f"candidate-{i}",
+            np.full(38, i / 10),
+            ranking.active.copy(),
+            profile.identity,
+            ranking.fit_id,
+        )
+        for i in range(6)
+    )
+    images = {record.image_id: fixture_png(10 + i) for i, record in enumerate(records)}
+    return RetrievalBackend(
+        query,
+        records,
+        "production-shaped-test-double",
+        {key: sha256(value).hexdigest() for key, value in images.items()},
+        images.__getitem__,
+    )
+
+
+def test_backend_snapshot_rejects_fixtures_mixed_versions_and_wrong_image(synthetic_tree_factory):
+    from dataclasses import replace
+
+    from tree_cbir.services.retrieval import RetrievalBackend
+
+    scene = synthetic_tree_factory()
+    backend = production_shaped_backend(scene)
+    assert backend.image_bytes("candidate-0") == fixture_png(10)
+    with pytest.raises(ValueError, match="fixture"):
+        RetrievalBackend(
+            extractor_backend(scene),
+            backend.records,
+            "test",
+            backend.image_sha256,
+            backend.read_image,
+        )
+    with pytest.raises(ValueError, match="SHA-256"):
+        replace(backend, read_image=lambda image_id: b"wrong").image_bytes("candidate-0")
+    with pytest.raises(ValueError, match="mixed"):
+        replace(
+            backend, records=(replace(backend.records[0], fit_id="stale"), *backend.records[1:])
+        )
+    with pytest.raises(ValueError, match="hashes"):
+        replace(backend, image_sha256={})
+    with pytest.raises(ValueError, match="unique"):
+        replace(backend, records=(backend.records[0], backend.records[0]))
+
+
+def test_backend_loader_is_explicit_and_hides_factory_exception_text(
+    monkeypatch, synthetic_tree_factory
+):
+    import sys
+    from types import ModuleType
+
+    from tree_cbir.services.retrieval import load_backend
+
+    monkeypatch.delenv("TREE_CBIR_BACKEND", raising=False)
+    assert load_backend() is None
+    module = ModuleType("test_c_backend_factory")
+    expected = production_shaped_backend(synthetic_tree_factory())
+    module.create = lambda: expected
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setenv("TREE_CBIR_BACKEND", f"{module.__name__}:create")
+    assert load_backend() is expected
+    with pytest.raises(ValueError, match="module:factory"):
+        load_backend("bad-setting")
+
+    def broken():
+        raise RuntimeError("private-connection-credential")
+
+    module.create = broken
+    with pytest.raises(RuntimeError) as error:
+        load_backend()
+    assert "private-connection-credential" not in str(error.value)
+
+
+def frozen_protocol_fixture(directory, backend):
+    """Production-shaped metadata for unit tests, never actual owner acceptance."""
+    import csv
+    from io import StringIO
+
+    from test_root_evaluation import artifact
+
+    from tree_cbir.similarity import ranking_profile_data
+
+    gallery = [
+        {
+            "image_id": record.image_id,
+            "image": artifact(directory, f"gallery-{i}.png", backend.image_bytes(record.image_id)),
+            "group_id": f"tree-{i}",
+        }
+        for i, record in enumerate(backend.records)
+    ]
+    query_image = artifact(directory, "query.png", fixture_png(25))
+    stream = StringIO()
+    writer = csv.DictWriter(stream, fieldnames=["output_sha256"])
+    writer.writeheader()
+    writer.writerows({"output_sha256": item["image"]["sha256"]} for item in gallery)
+    writer.writerow({"output_sha256": query_image["sha256"]})
+    return {
+        "schema": "task-c-retrieval-v1",
+        "status": "frozen",
+        "mode": "real",
+        "split": "development",
+        "protocol_id": "synthetic-unit-test-not-real-evidence",
+        "approval_ref": "test-double-not-owner-approval",
+        "dataset_manifest": artifact(directory, "fixture-manifest.csv", stream.getvalue().encode()),
+        "relevance_rubric": "unit-test relevance only",
+        "gallery_id": backend.gallery_id,
+        "ranking": ranking_profile_data(backend.profile),
+        "gallery": gallery,
+        "queries": [
+            {
+                "query_id": "unseen-test-query",
+                "image": query_image,
+                "group_id": "unseen-tree",
+                "judgment_scope": "complete",
+                "judgments": {
+                    record.image_id: record.image_id == "candidate-5" for record in backend.records
+                },
+                "assessors": ["independent-fixture-author"],
+                "assessment_date": "2026-12-03",
+            }
+        ],
+    }
+
+
+def test_frozen_protocol_runs_with_matching_read_snapshot_and_no_label_inference(
+    tmp_path, synthetic_tree_factory
+):
+    import json
+    from dataclasses import replace
+
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    backend = production_shaped_backend(synthetic_tree_factory())
+    protocol = frozen_protocol_fixture(tmp_path, backend)
+    path = tmp_path / "frozen.json"
+    path.write_text(json.dumps(protocol), encoding="utf-8")
+    report = api["evaluate_frozen_protocol"](path, backend)
+    assert report["completed"] == 1 and report["hash_separation_verified"]
+    assert report["all_group_identities_known"] and report["quality_gate"] == "NOT_ASSESSED"
+    assert report["results"][0]["ids"][0] == "candidate-5"
+    with pytest.raises(ValueError, match="configuration"):
+        api["evaluate_frozen_protocol"](path, replace(backend, gallery_id="stale-gallery"))
+
+
+def test_protocol_rejects_group_leakage_bad_judgments_and_unknown_approvals(
+    tmp_path, synthetic_tree_factory
+):
+    import copy
+    import json
+
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    backend = production_shaped_backend(synthetic_tree_factory())
+    original = frozen_protocol_fixture(tmp_path, backend)
+    path = tmp_path / "protocol.json"
+    for change, message in [
+        (lambda p: p["queries"][0].update(group_id="tree-0"), "group leakage"),
+        (lambda p: p["queries"][0]["judgments"].update({"candidate-0": 1}), "booleans"),
+        (lambda p: p["queries"][0]["judgments"].pop("candidate-0"), "whole frozen gallery"),
+        (lambda p: p.update(approval_ref=None), "approval"),
+    ]:
+        protocol = copy.deepcopy(original)
+        change(protocol)
+        path.write_text(json.dumps(protocol), encoding="utf-8")
+        with pytest.raises(ValueError, match=message):
+            api["load_retrieval_protocol"](path)
+    original["queries"][0].update(judgment_scope="partial", judgments={"candidate-5": True})
+    path.write_text(json.dumps(original), encoding="utf-8")
+    case = api["load_retrieval_protocol"](path)["cases"][0]
+    assert case.relevant_total is None and case.judged == {"candidate-5"}
+
+
+def test_protocol_templates_are_drafts_and_never_overwrite_frozen_files(tmp_path):
+    import json
+
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    result = api["write_protocol_templates"](tmp_path)
+    assert result["status"] == "DRAFT" and len(result["created"]) == 3
+    path = tmp_path / "retrieval_protocol.json"
+    original = path.read_bytes()
+    assert json.loads(original)["approval_ref"] is None
+    with pytest.raises(ValueError, match="draft"):
+        api["load_retrieval_protocol"](path)
+    with pytest.raises(FileExistsError):
+        api["write_protocol_templates"](tmp_path)
+    assert path.read_bytes() == original
+
+
+def test_query_raw_trace_survives_normalizer_mutation(synthetic_tree_factory):
+    from dataclasses import replace
+
+    import numpy as np
+
+    from tree_cbir.similarity import Record
+
+    scene = synthetic_tree_factory()
+    backend = extractor_backend(scene)
+
+    def mutating_normalizer(result):
+        result.values[:] = 0
+        return Record(
+            "query",
+            np.zeros(38),
+            result.valid.copy(),
+            backend.extraction_profile.identity,
+            backend.ranking_profile.fit_id,
+        )
+
+    evidence = replace(backend, normalize=mutating_normalizer)(scene.rgb)
+    assert evidence.raw[4] == evidence.raw[9] == 0.5
+
+
+def test_evaluation_records_normalization_io_failure_without_secret_text(gallery):
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+
+    def broken(rgb):
+        raise OSError("private-connection-details")
+
+    report = api["evaluate_queries"](
+        [api["EvaluationCase"]("query", fixture_png(25), frozenset({"tree-22"}))],
+        extract=broken,
+        gallery=gallery.records,
+        profile=gallery.profile,
+    )
+    assert report["failures"] == 1 and report["precision_at_5"] == {"mean": 0, "count": 1}
+    assert report["results"][0]["error_type"] == "OSError"
+    assert "private-connection-details" not in str(report)
