@@ -1587,3 +1587,41 @@ complete populated gallery/fit, publication/connection and query/relevance
 protocol. TC-05 root quality remains insufficient; three method rounds are used
 and no additional optimization was performed. Do not report whole-task completion
 or owner-approved LIMITED without the missing evidence/decision.
+
+## 2026-12-03 — User-authorized publication and develop integration request
+
+User first requested a push, then explicitly requested merging Task C into
+develop. Rechecked the clean C source checkout and fetched origin. Audited all
+**31 outgoing commits** from approved develop `23a9e3c` through `74540d3`:
+every historical changed path belongs to C. No source image, reference label,
+credential, private artifact, A/B-owned source or shared-file edit is included.
+`git diff --check origin/develop...HEAD` passes. Pushed the eight prepared local
+commits to origin/feature/root-context without force.
+
+Ran the available main-checkout unit regression before submitting integration:
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=outputs/evaluation/task_c_merge_2026-12-03/unit_regression.xml
+```
+
+Exit 0: **276 passed, 3 skipped/BLOCKED, 2 deselected/BLOCKED**, 42.16 s.
+The three skips need unmerged B APIs; the two private A cases still need
+custodian artifacts. Latest combined actual B API checks remain 44 passed.
+Source/code checkpoint `18b4ab7` and algorithm states/budget are unchanged.
+
+Submitted [PR #2](https://github.com/phanmanhcuongdev/tree-cbir/pull/2),
+`Task C: root/context measurements and exact retrieval application`, from
+feature/root-context to develop. The reviewable description lists functionality,
+exact checks, fixture/real distinctions, blocked prerequisites, rejected root
+appearance variant and open TC-05/TC-06/TC-07 gates. User authorization covers
+merging source; it does not grant production qualification or LIMITED approval.
+GitHub initially reports develop unprotected with no required status contexts;
+use its ordinary merge endpoint and respect actual review/check state, without
+admin override or bypass. The PR records the eventual merge outcome/SHA.
+
+Private publication evidence is under
+`outputs/evaluation/task_c_merge_2026-12-03/`: scope_audit.json, unit_regression.xml,
+the exact PR body and PR metadata. Git credentials are obtained through the
+configured helper only in memory and are never written into the evidence or
+printed. Publication notes change no inference source, data, tests or quality
+claim. A source merge can proceed independently of final real-system acceptance.
