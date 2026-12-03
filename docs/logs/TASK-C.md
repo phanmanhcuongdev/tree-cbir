@@ -1411,3 +1411,107 @@ that the human must redraw follows from this diagnosis. Private pinned counts:
 `outputs/evaluation/task_c_completion_2026-12-03/failure_diagnosis_333.json`.
 This is failure analysis of an already exposed coarse example, not a new tuned
 candidate or independent quality claim; method-round count stays 1.
+
+## 2026-12-03 — Requested root-search repair, bounded rounds 2 and 3
+
+User explicitly requests fixing the diagnosed root misses. Started from clean
+local C `6b5736e`. Added opt-in `RobustRootSearchConfig` and classical helper
+functions in `root_search.py`; extended candidate/callback/owned runner without
+editing A/B files. For estimated geometry the search spans full image width and
+uses a vertical band at least a fixed fraction of visible component height.
+It no longer treats a small estimated trunk width as a reliable lateral bound.
+Callbacks still see only RGB and typed observations, with no filenames or human
+reference input. Strict default and previous estimated modes are preserved.
+
+### Round 2: support expansion plus relaxed illumination appearance
+
+Predeclared `experiment_plan.json` before inference. Settings: component-height
+fraction 0.25, basal radius 2 widths, luminance weight 0.25, 3 deterministic basal
+brightness strata, 3x3 closing, 2px attachment gap. No RNG or external model is
+used. Same six already-exposed development candidates and frozen coarse manual
+domains; no new holdout identity was opened. Formal split/protocol remains
+unconfirmed, so no independent or production-quality claim follows.
+
+Created a separate detached B+C snapshot, preserving prior runs. Executed:
+
+```powershell
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe scripts/evaluate.py --development-components E:/Projects/HCSDLDPT/outputs/evaluation/task_c_annotation_2026-12-03/replacement_project/project.json --runtime-output ../robust_runtime --producer-ref 88272b8277e680a7e368aac89beaee5f6f915628 --estimated-root-fallback --estimated-ground --robust-root-search
+```
+
+6 completed without runtime failure; roots PARTIAL/context UNCERTAIN; all feature
+validity remains false. On 333.jpg the search now contains all 16,393 supported
+reference pixels. TP=1,476, FP=9, FN=14,917 on its scored domain; recall 9.0038%,
+IoU 0.089989, Dice 0.165119. Total candidate area 6,054 includes **4,569 pixels
+outside that scored domain**. Do not describe its 0.9939 in-domain precision as
+representative detection quality: the domain is mostly human-positive pixels.
+
+Cross-check on all six coarse context references: predicted-root overlap with
+manually labeled ground rises **25 to 30,829 pixels**, other-tree overlap
+**144 to 14,481**; total predicted roots **199 to 54,223**. These are coarse
+other-class overlaps, not verified-negative image outcomes. Ground IoU drops
+0.6843 to 0.6410 (n=4); background is essentially unchanged, 0.3958 (n=3).
+Decision: **reject relaxed illumination/appearance as the default**, despite
+recovering more root pixels. Do not hide the contamination or unknown-domain area.
+
+### Round 3: final conservative geometry-only control
+
+Predeclared `control_plan.json`; no threshold search or further alternatives.
+Retain expanded support but restore exact original appearance: luminance weight
+1, one median, basal radius 1 width, closing size 1 (identity), attachment gap 1.
+The control uses another preserved B+C snapshot with the same command/options
+and `../control_runtime` as the exclusive output directory. This isolates support
+from the rejected appearance change.
+
+6 completed, no runtime failures; all 38 positions remain invalid. Search
+coverage on 333.jpg is **100%** of scored reference roots, but TP remains **2**,
+FN=16,391, IoU/recall 0.000122; the known color/connectivity limitation persists.
+Total predicted root area over all six returns to 199; ground overlap 25 and
+other-tree overlap 144 match round 1. Ground/background coarse scores return to
+0.6843 / 0.3958. Median runtime boundary 4.967 s; round 2 was 4.849 s (single
+runs with the prior declared preprocessing/extraction/mask-write boundary).
+
+Decision: retain the geometric repair as an **opt-in conservative candidate**,
+with original appearance defaults; no root classifier/feature/production quality
+is declared fixed. The default strict callback is still revision 2, prior
+estimated mode revision 3, opt-in support-aware callback revision **5**. The
+new config can explicitly describe a rejected experimental appearance, but it
+is not enabled implicitly. All remain fixture/development registrations.
+Code checkpoint: `b8376c0`.
+
+Three meaningful rounds are now used (**3/3 default budget**). Stop further
+method optimization rather than tune the one inspected positive image. Project
+owner direction on the next method/data scope or a recorded LIMITED scope and
+adequate references/split are needed; no additional human reviewer is required.
+This is an unmet quality result, not completed TC-05 acceptance.
+
+### Verification and reproducibility
+
+New tests cover lateral roots outside narrow-width support, remote same-color
+distractors, illumination changes versus different chroma, config validation,
+distinct version pins, continued invalid feature flags, and rejection of
+experimental CLI options in unrelated modes. Main focused checks: **26 passed**.
+Round-2 combined root/context/retrieval/UI selectors: **88 passed**, 15.97 s.
+Final combined available regression:
+
+```powershell
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=../control_regression.xml
+```
+
+**298 passed, 2 deselected/BLOCKED**, 42.52 s. The unavailable private A cases
+remain unverified; no sealed fixture was inspected. Ruff lint and format on all
+7 affected Python files and `git diff --check` PASS. After the run, one helper
+docstring was clarified; AST comparison with docstrings removed verifies final
+implementation equals the tested control snapshot. No inference behavior was
+changed after these measurements.
+
+Private evidence: `outputs/evaluation/task_c_root_fix_2026-12-03/`, with both
+predeclared plans, snapshots, freeze/traces/masks, comparisons, other-class
+conflict reports, focused.xml and control_regression.xml. Round-2 comparison
+SHA-256: `514e0f542491df6b59608b527fb9dd1bc02bdbe538ac1f7f4d2733a0550bb625`.
+Control comparison SHA-256:
+`bc7ccfcdeaab2de2186780a2bf9e34a44ff226a9f49c5d08847a964addff744a`.
+Evidence ledger SHA-256:
+`6e2992ac7c239a07795c6d846fa8ea35624274280a4865a7dda5fcc7cd86b94d`.
+All actual annotations, images and prior frozen results are preserved and remain
+excluded from Git. Local source/docs commits are prepared for the user's push;
+no further remote publication or shared-branch merge is performed.

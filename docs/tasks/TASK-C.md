@@ -77,6 +77,9 @@ remain open):
 - [x] **TC-04-R** Keep completed query results across UI reruns and invalidate
   them when the query, gallery/profile, mode or candidate set changes. Verify
   successful, degraded and error paths without stale matches.
+- [x] **TC-05-P3** Correct estimated search support, compare illumination
+  relaxation with a conservative control, retain explicit opt-in/versioning and
+  reject the contaminated appearance variant. Root quality acceptance stays open.
 
 ## Acceptance, evidence and handoff
 
@@ -448,8 +451,9 @@ test evidence and owner-specific handoff.
 
 ### Completion checkpoint and bounded candidate — 2026-12-03
 
-Latest local code: estimated candidates `b89bd6c`; UI persistence `690d791`.
-These commits are prepared on `feature/root-context` for the user to push.
+Initial local code: estimated candidates `b89bd6c`; UI persistence `690d791`.
+The later root-search fix is `b8376c0`, described below. These commits are
+prepared on `feature/root-context` for the user to push.
 No develop/main merge or automatic production promotion is included.
 
 The strict root callback remains the default. Opt-in development flags
@@ -478,7 +482,8 @@ background 0.2715 to 0.3958 (n=3). On the single inspected positive root example
 There are no verified-negative root examples. Do not advertise this as successful
 root detection or enable the candidate by default. Keep it experimental and stop
 further label-driven rounds until adequate reference/split evidence is available.
-Budget used: **1/3 meaningful rounds**, 0 parameter-tuning passes.
+This initial checkpoint used **1/3 meaningful rounds**; the follow-up below
+exhausts the default three-round budget.
 
 The UI now persists a successful result/trace across reruns. Query bytes, mode,
 gallery identity, ranking profile and small-gallery selection invalidate old
@@ -498,7 +503,7 @@ missing production backend.
 | Ground/background quality | PARTIAL exploratory overlaps only | C ROI/color/coverage policy, qualified exclusions and approved evaluation protocol. |
 | PostgreSQL/gallery M3 | BLOCKED: no configured DATABASE_URL or accepted full read snapshot | B supplies accepted gallery/fit, complete candidate reads and reproducible connection/replay. C does not invent SQL/ingestion. |
 | Held-out Precision@5, recall, ablations, latency and M4 | BLOCKED | C runs after accepted M2/M3, frozen split/ranking and real relevance judgments. |
-| Available combined unit regression | PASS: 292 passed, 2 private A cases deselected/BLOCKED | A/custodian supplies private fixtures to the authorized runner. |
+| Available combined unit regression | PASS: latest 298 passed, 2 private A cases deselected/BLOCKED | A/custodian supplies private fixtures to the authorized runner. |
 | Dependencies / lint / owned formatting | PASS | Whole-repo format check flags an unchanged A-owned code fence in docs/module_contract.md; route its formatting through A. |
 | TC-05 / TC-06 / TC-07 / release acceptance | OPEN | Do not mark complete or LIMITED without the required evidence/owner decision. |
 
@@ -507,3 +512,41 @@ supersedes any earlier impression that all independent requirements or the whole
 package were finished. Source and partial evidence are reviewable; academic
 acceptance is not fabricated to satisfy a clean checklist. See the latest task
 log/progress for commands, hashes and the next action.
+
+### Root-search repair and rejected appearance relaxation
+
+Local source checkpoint `b8376c0` adds `root_search.py` and
+`--robust-root-search`, requiring explicit `--estimated-root-fallback` and
+`--development-components`. Misplaced experimental flags are rejected rather
+than silently ignored. Strict and previous estimated callbacks retain their
+behavior; the opt-in support-aware callback is revision **5**, still FIXTURE-only.
+
+When base/width are only estimated, the new search covers full image width and
+uses a vertical uncertainty band based on visible component height. This avoids
+claiming a few estimated trunk widths bound the actual roots. It uses no manual
+ROI or image identity. On 333.jpg it covers all 16,393 scored reference pixels,
+versus 1,585 before. This repairs the search-domain defect, not the root classifier.
+
+Round 2 tested illumination weighting, three deterministic basal color strata
+and short-gap closing. It recovered 1,476 supported root pixels (9.00% recall),
+but overlap with coarse manually labeled ground across the six images increased
+from 25 to **30,829 pixels**, and other-tree overlap from 144 to **14,481**.
+There were also 4,569 predicted root pixels outside the single scored root domain.
+The high precision inside that mostly-positive domain is not representative.
+**Reject this relaxed appearance setting as the default.**
+
+Round 3 kept the expanded ROI but restored original appearance/attachment:
+full Lab distance, one median, radius one width, no closing expansion and one-pixel
+attachment. Root predictions and coarse ground/background scores then matched
+round 1: only 2 supported root pixels on 333.jpg, 25 ground-overlap pixels over
+the six examples. This control isolates the remaining color/connectivity
+limitation and avoids adding the rejected false positives. Current defaults for
+the opt-in support-aware configuration use this conservative control. Neither
+it nor the old strict callback is claimed to provide accepted root quality.
+
+Three meaningful method rounds are now used (**3/3**). Stop further optimization
+under the default budget; the project owner needs to choose the next method/data
+scope or a documented LIMITED scope, and proper evaluation references/split are
+still necessary. Self-review remains valid; no second reviewer is demanded.
+The latest combined regression has 298 passing tests and 2 unavailable private
+A cases. Detailed before/after counts and frozen snapshots are in the task log.
