@@ -975,3 +975,96 @@ HTML and the six expected IDs. Kept both old servers running so the user's old
 tab can still save; opening the new UI should follow saving the old tab. No old
 image, draft or reference was overwritten. Next: human annotation/review with
 unchanged split/protocol and A/B dependencies; see progress record.
+
+## 2026-12-03 — Published B compatibility and human-drawing checks
+
+Resumed the authorized C branch at `af2ef5e` with a clean worktree. `git fetch
+origin` found new B branch `duckieyhl-task-b-canopy-branch`, head `88272b8`
+(implementation `2dbe7de`). Remote develop remains `23a9e3c`; no upstream merge
+was made into C, develop or main. Read B's progress, normalization, dataset and
+persistence interfaces. B explicitly records provisional work and pending
+quality/M2/M3 acceptance. Its source is now available; earlier statements that
+all B code is absent are superseded.
+
+### TC-06 preparation: actual B fit API consumer
+
+Added `FrozenFitNormalizer` in C-owned `services/retrieval.py`. B's normalization
+retains supported constant validity, whereas C's query contract forbids valid
+inactive ranking dimensions. The adapter masks ranking validity consistently for
+query and gallery, without changing B's data or Min-Max formulas. It checks
+extractor/fit identity, active support, clipping policy, output shapes and
+query-validity invention. Query inputs and resulting records are copied; the
+ranking active mask is snapshotted. No SQL, ingestion, fitting or production
+provider promotion is performed. Code checkpoint: `59b7f4b`.
+
+Prepared a detached rehearsal worktree at
+`outputs/evaluation/task_c_b_compat_2026-12-03/worktree`, based on B `88272b8`,
+then copied only C-owned changed Python paths into it. No B files were edited.
+The new synthetic cross-package test uses B's real `prepare_gallery_batch`,
+`MinMaxFit` and `normalize_features`, then C's record bridge and exact ranking.
+An independent scalar oracle checks result ordering/scores; constants,
+unavailable query dimensions, clipping and unchanged fit bounds/ID are checked.
+Synthetic fixture paths are explicit and never opened as actual photos.
+
+The initial attempt put the test at the allowed integration filename
+`test_retrieval.py`; pytest's default import mode collided with the same unit
+basename during collection. Moved the test into the existing C unit module and
+removed only the new temporary test file. Collection failure is not a successful
+test result; the final commands below passed. No shared pytest config changed.
+
+### TC-05: inspect drafts without altering human labels
+
+Added `inspect_annotation`/`inspect_annotation_project`, `/api/check`, the
+**Kiểm tra bản vẽ** UI action and `--check-annotations` CLI. The check identifies
+tree/ground/background conflict pixels and connected-region boxes using manual
+polygons only, respecting explicitly human-marked ignore areas. It highlights up
+to 50 largest regions per class pair, warns if truncated and enlarges tiny boxes
+only for display. Validation/counts still include every nonignored conflict.
+Review declarations, required metadata and root-domain validation remain intact.
+No tolerance threshold, class precedence, inferred ROI or automatic ignore mask
+was introduced. Missing positive context examples are coverage warnings, not
+new fabricated acceptance gates. First geometry error and independent metadata
+issues are shown together. Changed input clears the displayed audit, and stale
+HTTP results are not applied to newer drawings. Code checkpoint: `b040158`.
+
+The six real drafts are saved, with four drawings containing overlaps, 333.jpg
+declaring visible roots without a root review ROI, and metadata/coverage gaps.
+Zero currently pass export checks and there are zero reviewed exports. During
+this turn the user explicitly confirmed **no other person has reviewed them**.
+Do not fill a reviewer name or mark review on their behalf. A read-only audit
+compared all six semantic draft hashes before/after the work: all unchanged.
+Source hashes remain verified; no real draft, reference or frozen prediction was
+modified. No real image was automatically labeled or semantically judged.
+
+Commands and final evidence:
+
+```powershell
+# C branch: B's implementation is not merged here.
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_retrieval.py tests/unit/test_similarity.py --junitxml=outputs/evaluation/task_c_b_compat_2026-12-03/focused_final.xml
+# In the detached B+C rehearsal worktree, with its src on PYTHONPATH:
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q tests/unit/test_retrieval.py tests/unit/test_normalization.py tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_similarity.py --junitxml=../compatibility_final.xml
+./.venv/Scripts/python.exe -m ruff check scripts/evaluate.py src/tree_cbir/segmentation/root_annotation.py src/tree_cbir/services/retrieval.py tests/unit/test_root_annotation.py tests/unit/test_retrieval.py
+./.venv/Scripts/python.exe -m ruff format --check scripts/evaluate.py src/tree_cbir/segmentation/root_annotation.py src/tree_cbir/services/retrieval.py tests/unit/test_root_annotation.py tests/unit/test_retrieval.py
+```
+
+C-focused: **44 passed, 1 skipped**, 6.42 s. Required B-dependent integration is
+**BLOCKED on this checkout** until B's implementation is merged. Isolated actual
+B+C rehearsal: **54 passed, 0 failed/skipped**, 6.73 s. An earlier normalization/
+retrieval-only rehearsal passed 27 cases. Lint/format PASS. Chrome synthetic-only
+browser QA passed drawing, conflict display, unchanged source polygons, review
+blocking, reviewed fixture export, save/reload and stale-audit clearing. No
+production integration occurred, so prior broader regression is reused.
+
+Private evidence is in `outputs/evaluation/task_c_b_compat_2026-12-03/`, including
+the test XMLs, browser DOM/screenshot/result, drawing audits and hash ledger.
+`evidence.json` SHA-256:
+`ace9e62fa75f35eaefc405ecb6cedc9a093ae04db7d8486c6098c746b2389d5f`.
+Actual labels/images, browser profiles and detached worktree are not published.
+
+Latest editor serves the existing replacement project at
+http://127.0.0.1:8769 (exec session 4366). HTTP read checks passed. All older
+servers remain live so unsaved old tabs can still save before opening this UI.
+TC-05/TC-06/TC-07 remain open. Next: human corrections/review, confirmed split
+and protocol decisions, then binding to the matching frozen replacement run;
+accepted M2/M3 and compatible complete candidate reads are still required for
+production retrieval. Algorithm-improvement rounds remain **0**.

@@ -323,3 +323,62 @@ tiếp**, and reviewed export **Lưu bản đã kiểm tra**. Each region has a 
 explanation; version metadata is preserved internally and optional notes are
 collapsed. Annotation formats, review declarations and export requirements are
 unchanged. An export still does not freeze or approve the evaluation protocol.
+
+### Drawing checks without changing labels
+
+The latest editor is at `http://127.0.0.1:8769`, using the same replacement
+project. Save any unfinished work in the old tab before opening the new address;
+old servers are left running. Use the serve command above with `--port 8769` to
+restart this version.
+
+**Kiểm tra bản vẽ** checks the current drawing without saving, exporting or
+changing polygons. Purple boxes locate overlap between tree/ground/background;
+each pair shows at most its 50 largest connected conflict regions, with an
+explicit warning if more exist. Small regions have enlarged display boxes only,
+never enlarged masks. The check also lists missing author/reviewer/date/review
+declarations and the first blocking geometry error. It warns about missing
+positive ground/background examples separately from export readiness.
+
+Correct clearly conflicting regions manually. Mark genuinely uncertain
+boundaries using the existing gray ignore tool; do not exclude known prediction
+errors after looking at outputs. Neither minor conflicts nor unreviewed human
+drafts are automatically accepted. Checks are cleared when drawing/metadata
+changes; late results for older content are discarded.
+
+For a reproducible, read-only audit of saved drafts:
+
+```powershell
+./.venv/Scripts/python.exe scripts/evaluate.py --check-annotations outputs/evaluation/task_c_annotation_2026-12-03/replacement_project/project.json --output outputs/evaluation/NEW-drawing-audit.json
+```
+
+Reports retain `quality_gate: NOT_ASSESSED`. Passing export checks only validates
+entered data/declarations, not actual reviewer identity or semantic correctness.
+The user confirmed no other person has reviewed the six drawings yet.
+
+### Published B normalization adapter — TC-06 preparation
+
+Remote `duckieyhl-task-b-canopy-branch` at `88272b8` now publishes B's provisional
+Min–Max/batch APIs. They are not yet merged into `develop` or accepted as M3.
+C's `FrozenFitNormalizer` consumes the supplied frozen fit and B's
+`normalize_features` function. It never fits queries, performs SQL or changes B's
+saved validity. B keeps supported constant dimensions valid; C consistently
+excludes them using the ranking active mask. Profile/fit IDs, active support,
+bounded clipping policy and normalized array shapes are checked. Gallery records
+use the same adapter's `record(image_id, normalized_observation)` method.
+
+```python
+from tree_cbir.normalization import normalize_features  # Published B implementation required.
+from tree_cbir.services.retrieval import ExtractorQuery, FrozenFitNormalizer
+
+normalizer = FrozenFitNormalizer(supplied_fit, approved_ranking, normalize_features)
+query = ExtractorQuery(supplied_extraction_profile, supplied_registry, approved_ranking, normalizer)
+# Convert every record from B's complete, compatible snapshot through normalizer.record(...).
+```
+
+An isolated detached B worktree with C-owned source verified the real B API on
+explicit synthetic observations, constants, unavailable dimensions, clipping,
+unchanged gallery fit and an independently calculated exact ranking. This does
+not supply accepted providers, a production extractor/gallery, or real retrieval
+evidence. B still needs to publish compatible complete candidate reads and the
+actual gallery/fit; A still owns accepted M2 production wiring. No B/shared files
+were changed or merged by C.
