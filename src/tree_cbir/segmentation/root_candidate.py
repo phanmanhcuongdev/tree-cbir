@@ -25,6 +25,7 @@ from ..models import (
 )
 from .root import observe_roots
 from .root_fallback import EstimatedRootConfig, estimate_visible_base
+from .root_search import RobustRootSearchConfig, bark_affinity, close_candidate_gaps
 
 
 @dataclass(frozen=True)
@@ -47,17 +48,26 @@ def segment_root_candidate(
     config: RootCandidateConfig,
     *,
     estimated_fallback: EstimatedRootConfig | None = None,
+    robust_search: RobustRootSearchConfig | None = None,
 ) -> ComponentSegmentation[RootGeometry]:
     """Use only basal bark appearance and connected pixels on the shared RGB grid."""
     validate_image(rgb)
+    if robust_search is not None and estimated_fallback is None:
+        raise ValueError(
+            "robust estimated search requires explicit estimated-fallback configuration"
+        )
     if trunk is not None and trunk.group != FeatureGroup.TRUNK:
         raise ValueError("expected a trunk observation")
     settings = repr(astuple(config))
     if estimated_fallback is not None:
         settings += repr(asdict(estimated_fallback))
+    if robust_search is not None:
+        settings += repr(asdict(robust_search))
     digest = sha256(settings.encode("ascii")).hexdigest()[:16]
     version = AlgorithmVersion(
-        "experimental-basal-bark", "2" if estimated_fallback else "1", digest
+        "experimental-basal-bark",
+        "4" if robust_search else "2" if estimated_fallback else "1",
+        digest,
     )
 
     def uncertain(reason):
@@ -102,23 +112,38 @@ def segment_root_candidate(
             return uncertain("insufficient_visible_trunk_support")
         (x, y), w = estimated["base"], estimated["width"]
     height, width = stem.shape
+    uncertainty_band = (
+        estimated["visible_component_bbox"][3] * robust_search.component_height_fraction
+        if robust_search is not None and estimated is not None
+        else 0
+    )
     rows = slice(
-        max(0, floor(y - config.above_widths * w)),
-        min(height, ceil(y + config.below_widths * w) + 1),
+        max(0, floor(y - max(config.above_widths * w, uncertainty_band))),
+        min(height, ceil(y + max(config.below_widths * w, uncertainty_band)) + 1),
     )
     cols = slice(
         max(0, floor(x - config.horizontal_widths * w)),
         min(width, ceil(x + config.horizontal_widths * w) + 1),
     )
+    if uncertainty_band:
+        cols = slice(0, width)
     yy, xx = np.ogrid[rows, cols]
-    basal = stem[rows, cols] & ((xx - x) ** 2 + (yy - y) ** 2 <= w**2)
+    radius = w * (robust_search.basal_radius_widths if robust_search is not None else 1)
+    basal = stem[rows, cols] & ((xx - x) ** 2 + (yy - y) ** 2 <= radius**2)
     if not basal.any():
         return uncertain("no_bark_at_estimated_base" if estimated else "no_bark_at_measured_base")
     lab = cv2.cvtColor(rgb[rows, cols].astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-    distance = np.linalg.norm(lab - np.median(lab[basal], axis=0), axis=2)
-    candidates = (distance <= config.max_lab_distance) & ~stem[rows, cols]
+    if robust_search is None:
+        distance = np.linalg.norm(lab - np.median(lab[basal], axis=0), axis=2)
+        candidates = (distance <= config.max_lab_distance) & ~stem[rows, cols]
+    else:
+        candidates = bark_affinity(lab, basal, config.max_lab_distance, robust_search)
+        candidates = close_candidate_gaps(
+            candidates & ~stem[rows, cols], stem[rows, cols], robust_search
+        )
     _, labels = cv2.connectedComponents(candidates.astype(np.uint8), connectivity=8)
-    adjacent = binary_dilation(basal, structure=np.ones((3, 3), dtype=bool))
+    gap = robust_search.connection_gap_px if robust_search is not None else 1
+    adjacent = binary_dilation(basal, structure=np.ones((2 * gap + 1, 2 * gap + 1), dtype=bool))
     attached = np.unique(labels[candidates & adjacent])
     roi = np.zeros_like(stem)
     roi[rows, cols] = True
@@ -143,6 +168,7 @@ def segment_root_candidate(
                     "estimated_geometry": estimated,
                     "upstream_trunk_status": trunk.state.status.value,
                     "reason": "estimated_geometry_candidate_only",
+                    "robust_search": asdict(robust_search) if robust_search is not None else None,
                 },
             ),
         )

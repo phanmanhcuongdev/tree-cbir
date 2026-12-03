@@ -124,3 +124,28 @@ def test_estimated_root_geometry_never_becomes_valid_feature_evidence(synthetic_
     assert result.masks["root"].any()
     assert not result.valid[20:26].any()
     assert result.diagnostics["root"]["estimated_geometry"]["quality"] == "estimated"
+
+
+def test_robust_search_has_separate_pin_and_keeps_features_invalid(synthetic_tree_factory):
+    from tree_cbir.extractor import ComponentInputs
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+    from tree_cbir.segmentation.root_search import RobustRootSearchConfig
+
+    scene = synthetic_tree_factory()
+    uncertain = replace(
+        scene.trunk, state=replace(scene.trunk.state, status=SegmentationStatus.UNCERTAIN)
+    )
+    kwargs = dict(canny_low=50, canny_high=150, estimated_fallback=EstimatedRootConfig())
+    old = make_root_registration(
+        RootCandidateConfig(4, 1, 4, 5), RootMeasurementConfig(0.25, 1), **kwargs
+    )
+    new = make_root_registration(
+        RootCandidateConfig(4, 1, 4, 5),
+        RootMeasurementConfig(0.25, 1),
+        **kwargs,
+        robust_search=RobustRootSearchConfig(),
+    )
+    assert old.version != new.version and new.version.revision == "5"
+    result = new.operation(scene.rgb, ComponentInputs(trunk=uncertain))
+    assert not result.valid.any() and result.segmentation.result.masks["root"].any()
+    assert new.kind == ExtractionProfileKind.FIXTURE

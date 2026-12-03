@@ -13,6 +13,7 @@ from ..utils.color import rgb_to_gray
 from ..utils.edges import canny
 from .root_candidate import RootCandidateConfig, segment_root_candidate
 from .root_fallback import EstimatedRootConfig
+from .root_search import RobustRootSearchConfig
 
 
 def make_root_registration(
@@ -22,6 +23,7 @@ def make_root_registration(
     canny_low: int,
     canny_high: int,
     estimated_fallback: EstimatedRootConfig | None = None,
+    robust_search: RobustRootSearchConfig | None = None,
 ) -> ComponentRegistration:
     """Pin segmentation, math, edge settings and runtime dependencies together.
 
@@ -31,6 +33,8 @@ def make_root_registration(
     """
     if not 0 <= canny_low < canny_high:
         raise ValueError("invalid Canny thresholds")
+    if robust_search is not None and estimated_fallback is None:
+        raise ValueError("robust search requires explicit estimated-fallback configuration")
     payload = {
         "diagnostic_schema": "distinct-missing-and-unreliable-trunk-v2",
         "candidate": asdict(candidate),
@@ -43,14 +47,19 @@ def make_root_registration(
     }
     if estimated_fallback is not None:
         payload["estimated_fallback"] = asdict(estimated_fallback)
+    if robust_search is not None:
+        payload["robust_search"] = asdict(robust_search)
     digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-    pin = AlgorithmVersion(
-        "experimental-root-component", "3" if estimated_fallback else "2", digest
-    )
+    revision = "5" if robust_search is not None else "3" if estimated_fallback else "2"
+    pin = AlgorithmVersion("experimental-root-component", revision, digest)
 
     def operation(rgb: RGBImage, inputs: ComponentInputs):
         observation = segment_root_candidate(
-            rgb, inputs.trunk, candidate, estimated_fallback=estimated_fallback
+            rgb,
+            inputs.trunk,
+            candidate,
+            estimated_fallback=estimated_fallback,
+            robust_search=robust_search,
         )
         observation = replace(observation, state=replace(observation.state, version=pin))
         return measure_root_features(

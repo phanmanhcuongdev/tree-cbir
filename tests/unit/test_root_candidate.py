@@ -104,3 +104,68 @@ def test_estimated_base_rejects_empty_sparse_and_overwide_masks():
     ):
         with pytest.raises(ValueError):
             EstimatedRootConfig(**kwargs)
+
+
+def test_robust_search_covers_lateral_roots_and_rejects_detached_color_patch(
+    synthetic_tree_factory,
+):
+    from dataclasses import replace
+
+    from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+    from tree_cbir.segmentation.root_search import RobustRootSearchConfig
+
+    scene = synthetic_tree_factory()
+    trunk = replace(
+        scene.trunk, state=replace(scene.trunk.state, status=SegmentationStatus.UNCERTAIN)
+    )
+    stem = scene.trunk.result.masks["trunk"]
+    base_x, base_y = scene.trunk.geometry.base.value
+    x, y = int(base_x), int(base_y)
+    rgb = scene.rgb.copy()
+    bark = rgb[np.nonzero(stem)[0][-1], np.nonzero(stem)[1][-1]].copy()
+    rgb[y + 1 : y + 6, 80 : x + 1] = bark
+    rgb[y + 30 : y + 35, 650:660] = bark  # Same color, no attachment to the base.
+    old = segment_root_candidate(rgb, trunk, CONFIG, estimated_fallback=EstimatedRootConfig())
+    new = segment_root_candidate(
+        rgb,
+        trunk,
+        CONFIG,
+        estimated_fallback=EstimatedRootConfig(),
+        robust_search=RobustRootSearchConfig(),
+    )
+    assert not old.result.masks["root_roi"][y + 2, 90]
+    assert new.result.masks["root_roi"][y + 2, 90]
+    assert new.result.masks["root"][y + 2, 90]
+    assert not new.result.masks["root"][y + 32, 655]
+    assert not (new.result.masks["root"] & stem).any()
+    assert new.state.status == SegmentationStatus.PARTIAL
+
+
+def test_chroma_affinity_tolerates_lighting_without_accepting_different_chroma():
+    from tree_cbir.segmentation.root_search import RobustRootSearchConfig, bark_affinity
+
+    lab = np.array([[[50, 10, 20], [62, 10, 20], [50, 40, -30]]], dtype=np.float32)
+    basal = np.array([[True, False, False]])
+    selected = bark_affinity(
+        lab, basal, 5, RobustRootSearchConfig(luminance_weight=0.25, palette_bins=3)
+    )
+    np.testing.assert_array_equal(selected, [[True, True, False]])
+    assert np.linalg.norm(lab[0, 1] - lab[0, 0]) > 5  # Old full-Lab rule rejects this root.
+
+
+def test_robust_search_configuration_and_opt_in_are_explicit(synthetic_tree_factory):
+    from tree_cbir.segmentation.root_search import RobustRootSearchConfig
+
+    scene = synthetic_tree_factory()
+    with pytest.raises(ValueError, match="explicit"):
+        segment_root_candidate(
+            scene.rgb, scene.trunk, CONFIG, robust_search=RobustRootSearchConfig()
+        )
+    for kwargs in (
+        {"luminance_weight": 0},
+        {"palette_bins": 0},
+        {"closing_size": 2},
+        {"component_height_fraction": float("nan")},
+    ):
+        with pytest.raises(ValueError):
+            RobustRootSearchConfig(**kwargs)

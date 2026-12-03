@@ -18,6 +18,14 @@ def runner():
     return run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
 
 
+@pytest.mark.parametrize("flag", ["--robust-root-search", "--estimated-ground"])
+def test_component_flags_cannot_be_silently_ignored_in_other_modes(monkeypatch, flag):
+    monkeypatch.setattr("sys.argv", ["evaluate.py", "--fixture", flag])
+    with pytest.raises(SystemExit) as error:
+        runner()["main"]()
+    assert error.value.code == 2
+
+
 def artifact(directory, name, data):
     (directory / name).write_bytes(data)
     return {"path": name, "sha256": sha256(data).hexdigest()}

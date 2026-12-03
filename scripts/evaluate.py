@@ -1100,6 +1100,7 @@ def run_development_components(
     *,
     estimated_root_fallback=False,
     estimated_ground=False,
+    robust_root_search=False,
 ):
     """Rehearse actual A/B/C code without promoting it to an accepted M2 registry.
 
@@ -1107,6 +1108,8 @@ def run_development_components(
     polygons, metadata or reference masks are read by any inference callback.
     Existing C parameters and B defaults are frozen unchanged, not tuned here.
     """
+    if robust_root_search and not estimated_root_fallback:
+        raise ValueError("robust root search requires estimated root fallback")
     try:
         from tree_cbir.segmentation.branch import BranchSegmentationConfig, observe_branch
         from tree_cbir.segmentation.canopy import CanopySegmentationConfig, observe_canopy
@@ -1128,6 +1131,7 @@ def run_development_components(
     from tree_cbir.segmentation.root_candidate import RootCandidateConfig
     from tree_cbir.segmentation.root_component import make_root_registration
     from tree_cbir.segmentation.root_fallback import EstimatedRootConfig
+    from tree_cbir.segmentation.root_search import RobustRootSearchConfig
     from tree_cbir.segmentation.trunk_component import HYBRID_TRUNK_VERSION, extract_hybrid_trunk
 
     if (
@@ -1152,6 +1156,7 @@ def run_development_components(
     code["scripts/evaluate.py"] = sha256(Path(__file__).read_bytes()).hexdigest()
     canopy_config, branch_config = CanopySegmentationConfig(), BranchSegmentationConfig()
     root_fallback = EstimatedRootConfig() if estimated_root_fallback else None
+    root_search = RobustRootSearchConfig() if robust_root_search else None
     ground_config = EstimatedGroundConfig() if estimated_ground else None
     kind = ExtractionProfileKind.FIXTURE
 
@@ -1193,6 +1198,7 @@ def run_development_components(
             canny_low=50,
             canny_high=150,
             estimated_fallback=root_fallback,
+            robust_search=root_search,
         ),
         make_context_registration(
             ContextConfig("diagnostic-no-approved-colors-v1", {}, 1, 50, 150, 20),
@@ -1231,6 +1237,7 @@ def run_development_components(
         "root_parameters": asdict(RootCandidateConfig(4, 1, 4, 5)),
         "root_measurement": asdict(RootMeasurementConfig(0.25, 1)),
         "estimated_root_fallback": asdict(root_fallback) if root_fallback else None,
+        "robust_root_search": asdict(root_search) if root_search else None,
         "estimated_ground": asdict(ground_config) if ground_config else None,
         "ground_base_estimator": asdict(EstimatedRootConfig()) if ground_config else None,
         "context_roi": "estimated visible-trunk boundary"
@@ -1239,7 +1246,11 @@ def run_development_components(
         "source_sha256": code,
         "reference_masks": None,
         "tuning_rounds": 0,
-        "algorithm_improvement_round": 1 if estimated_root_fallback or estimated_ground else 0,
+        "algorithm_improvement_round": 3
+        if robust_root_search
+        else 1
+        if estimated_root_fallback or estimated_ground
+        else 0,
         "quality_gate": "NOT_ASSESSED",
         "production_approval": False,
     }
@@ -1323,7 +1334,11 @@ def run_development_components(
         else [0] * 38,
         "median_seconds_including_io": float(np.median([row["seconds"] for row in rows])),
         "tuning_rounds": 0,
-        "algorithm_improvement_round": 1 if estimated_root_fallback or estimated_ground else 0,
+        "algorithm_improvement_round": 3
+        if robust_root_search
+        else 1
+        if estimated_root_fallback or estimated_ground
+        else 0,
         "production_approval": False,
     }
     (destination / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -1346,6 +1361,7 @@ def main():
     parser.add_argument("--runtime-output", type=Path, metavar="NEW_DIRECTORY")
     parser.add_argument("--estimated-root-fallback", action="store_true")
     parser.add_argument("--estimated-ground", action="store_true")
+    parser.add_argument("--robust-root-search", action="store_true")
     parser.add_argument(
         "--producer-ref", help="Published B producer commit for a development rehearsal"
     )
@@ -1363,6 +1379,12 @@ def main():
         "--comparisons", action="store_true", help="Fixed fixture ablations and weights"
     )
     args = parser.parse_args()
+    if (
+        args.estimated_root_fallback or args.estimated_ground or args.robust_root_search
+    ) and not args.development_components:
+        parser.error("estimated/robust component options require --development-components")
+    if args.robust_root_search and not args.estimated_root_fallback:
+        parser.error("--robust-root-search requires --estimated-root-fallback")
     if args.annotation_images and (not args.init_annotations or not args.selection_ref):
         parser.error("custom annotation images require --init-annotations and --selection-ref")
     if args.comparisons and not args.fixture:
@@ -1385,6 +1407,7 @@ def main():
             args.producer_ref,
             estimated_root_fallback=args.estimated_root_fallback,
             estimated_ground=args.estimated_ground,
+            robust_root_search=args.robust_root_search,
         )
     elif args.check_annotations:
         report = inspect_annotation_project(args.check_annotations)
