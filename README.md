@@ -1,8 +1,12 @@
 # tree-cbir
 
-Local Multimedia Database Systems course project for storing and retrieving mature woody-tree images using 38 handcrafted features.
+**DEVELOPMENT FROZEN · 04/12/2026.** This academic release implements the 108-feature method described in the submitted Báo cáo 2. The original 38-feature design from Báo cáo 1 remains available for comparison. Start with the [frozen release and demo guide](docs/academic-release.md).
 
-This filtered snapshot is a collaborative development baseline. P01/P02 are accepted, the hybrid trunk pipeline is partial, and the shared contracts and synthetic fixtures are ready. The production CBIR application is still under development. See [implementation status](docs/status.md) and the [final handoff](docs/team_preparation/final_handoff.md).
+Local multimedia database course project for storing and retrieving mature woody-tree images. The owner-authorized redesign uses 108 spatial-gradient features, a separate PostgreSQL gallery and exact ranked search in Streamlit. See the [redesign workflow](GUIDE.md#spatial-gradient-gallery), [descriptor specification](docs/feature_spec.md#spatial-gradient-108-v1) and [design decisions and measured limits](docs/design-evolution.md).
+
+## Historical X0–X37 baseline
+
+The 38 handcrafted features, legacy Streamlit path and gallery remain available for comparison. P01/P02 and TASK-A Stage I were accepted in their recorded scopes. See the [current implementation status](docs/status.md).
 
 **Start here:** Read [AGENTS.md](AGENTS.md), check availability in the [task index](docs/tasks/README.md), and follow the [claim and branch workflow](docs/team_workflow.md#claim-and-branch-workflow) for one package.
 
@@ -16,7 +20,7 @@ This filtered snapshot is a collaborative development baseline. P01/P02 are acce
 
 [Install from a clean checkout](GUIDE.md#python-environment) · [Dataset and artifact setup](docs/dataset_setup.md) · [Publication checklist](docs/team_preparation/handoff_checklist.md)
 
-Dataset-independent smoke: `./.venv/Scripts/python.exe -m pytest -v tests/unit/test_component_contracts.py`. Restore authorized external artifacts only for the corresponding task or integration gate.
+Use the [official module contract](docs/module_contract.md#p08-orchestrator-handoff-ta-04) to register components and try the fixture example. Run the [compatibility tests](GUIDE.md#stage-i-compatibility-tests) from a clean checkout. Restore authorized external artifacts for the corresponding task or integration gate.
 
 ## Dataset Download and Setup
 

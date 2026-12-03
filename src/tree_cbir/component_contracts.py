@@ -134,10 +134,16 @@ class CanopyGeometry:
 @dataclass(frozen=True)
 class BranchGeometry:
     skeleton: Measurement[BinaryMask] = Measurement()
+    canopy_roi_used: BinaryMask | None = None
+    independent_topology: bool = False
 
     def __post_init__(self) -> None:
         if self.skeleton.value is not None:
             validate_mask(self.skeleton.value)
+        if self.canopy_roi_used is not None:
+            validate_mask(self.canopy_roi_used)
+        if not isinstance(self.independent_topology, bool):
+            raise ValueError("independent branch topology evidence must be bool")
 
 
 @dataclass(frozen=True)
@@ -260,6 +266,15 @@ def run_component[T](
     return result
 
 
+def has_measured_trunk_width(geometry: object) -> bool:
+    return (
+        isinstance(geometry, TrunkGeometry)
+        and geometry.width.quality == MeasurementQuality.MEASURED
+        and geometry.width.value is not None
+        and geometry.width.value > 0
+    )
+
+
 def assemble_feature_groups(results: Iterable[ComponentResult[object]]) -> FeatureExtractionResult:
     """Assemble canonical slices regardless of execution order. Missing groups stay invalid."""
     by_group = {}
@@ -293,12 +308,7 @@ def assemble_feature_groups(results: Iterable[ComponentResult[object]]) -> Featu
     if valid[22]:
         trunk = by_group.get(FeatureGroup.TRUNK)
         geometry = trunk.segmentation.geometry if trunk is not None else None
-        if not (
-            isinstance(geometry, TrunkGeometry)
-            and geometry.width.quality == MeasurementQuality.MEASURED
-            and geometry.width.value is not None
-            and geometry.width.value > 0
-        ):
+        if not has_measured_trunk_width(geometry):
             valid[22] = False
             values[22] = 0.0
             diagnostics[FeatureGroup.ROOT]["x22_reason"] = "trunk_width_unavailable_or_unreliable"

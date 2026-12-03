@@ -1,14 +1,16 @@
 # Agent quickstart
 
+For the owner-authorized redesign, use [current workspace instructions](../AGENTS.md#current-redesign-scope) and [the redesigned gallery workflow](../GUIDE.md#spatial-gradient-gallery). The prompts below continue the historical component packages.
+
 Use these prompts with Codex, Antigravity or another coding agent. Repository files carry the task context. Start at [AGENTS.md](../AGENTS.md), pick one package in the [task index](tasks/README.md) and obtain claim approval through the [team workflow](team_workflow.md#claim-and-branch-workflow). Read your package and its progress record before expanding the file scope.
 
 ## Preflight in a new checkout
 
-1. Obtain the approved clone and `develop` base SHA. Check `git status --short --branch` and `git log -1 --oneline develop`. Verify the task documents, `src/tree_cbir/component_contracts.py` and `tests/unit/test_component_contracts.py` are present before creating the claimed branch. A checkout missing prepared sources cannot substitute undocumented code. Ask for the approved base rather than starting from the older `main` snapshot.
+1. Clone and sync `develop` using the [branch workflow](team_workflow.md#sync-develop-and-work-on-a-claim). Verify the approved SHA and package claim, then open its agent entry point, progress and permitted paths. Check `git status --short --branch` before changing branches.
 2. Reuse a verified working environment or follow the [pinned Python setup](../GUIDE.md#python-environment) to create one for this checkout.
 3. Begin Stage I with the [shared synthetic fixtures](module_contract.md#isolated-development-and-verification). They require no real dataset or PostgreSQL. For later gates, restore authorized files using the [dataset and artifact guide](dataset_setup.md) and configure a [local PostgreSQL service](database.md#local-isolated-database). [Test tiers](testing.md)
 
-The preparation workspace has local `main`. Publication of an approved `develop` base and transfer of clone-excluded artifacts are separate from this onboarding step. Record missing prerequisites as blockers on the affected gate. Where the task and checkout are authorized, continue independent work without those artifacts.
+Use [Stage I compatibility tests](../GUIDE.md#stage-i-compatibility-tests) and the [fixture registration example](module_contract.md#synthetic-fixture-example). B/C can develop independent fixture paths before the full team M1 gate. Record missing artifacts as BLOCKED at the affected gate. TA-05 awaits whole-team M1, accepted B/C registrations and explicit owner authorization.
 
 ## Manual skill loading
 
@@ -26,7 +28,7 @@ Open each listed `SKILL.md` as repository text when it applies. Use the four com
 
 ### Start TASK-A
 
-> Follow `AGENTS.md` and `docs/tasks/TASK-A.md`, starting at its agent entry point and `docs/tasks/progress/TASK-A.md`. Verify the claim and branch. Use the existing P03 baseline and recovery evidence. Execute the first actionable unchecked subtask within the permitted paths, test it, checkpoint it and continue authorized work. Record gates and blockers using the task handoff template.
+> Follow `AGENTS.md` and `docs/tasks/TASK-A.md`, starting at its agent entry point and `docs/tasks/progress/TASK-A.md`. Verify the claim and branch. Use the approved Stage I checkpoint and current handoff. Do not start TA-05 until its prerequisites are met. Execute only authorized unchecked items within permitted paths. Record gates and blockers using the task handoff template.
 
 ### Start TASK-B
 

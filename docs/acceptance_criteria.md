@@ -1,5 +1,14 @@
 # Acceptance criteria and Definition of Done — 05/08
 
+## Redesign evidence gates
+
+- **Corpus:** distinguish P02 SHA/shape verification, eligibility under the academic composition criteria, extraction success, signal usability and complete PostgreSQL publication.
+- **Descriptor:** verify canonical input, finite bounded dimensions and deterministic cell order. Test flat input, analytic gradient orientation and the equality of gallery and query projections.
+- **Retrieval:** verify exact reference scores and order, stable ties, distinct IDs, sufficient and insufficient results and trace reproducibility. Record real external-query and Streamlit evidence over PostgreSQL in `outputs/redesign`.
+- **Measured quality:** freeze development, validation and assessment splits before their respective uses. Report Top 5 return rate separately from judged P@5 and defined R@5. The single-reviewer morphology proxy does not establish academic corpus eligibility or full-gallery relevance.
+
+The phase and per-dimension gates below apply to historical X0–X37 comparisons. The owner-authorized redraw of the feature contract does not change the assignment requirements or the distinction between technical and academic acceptance.
+
 Use this document to decide completion of [TASK-A, TASK-B and TASK-C](tasks/README.md). The [canonical feature specification](feature_spec.md) defines semantics, the [allocation matrix](team_preparation/task_allocation_matrix.md) assigns accountability, and the [test commands](testing.md) define how to collect evidence. This preparation establishes gates. It makes no new claim about implemented quality.
 
 ## Acceptance layers and statuses

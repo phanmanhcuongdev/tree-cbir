@@ -1,15 +1,23 @@
 # Status
 
-Verified implementation and handover snapshot (2026-11-25). [Repository audit and recovery 01/08](team_preparation/repository_audit.md) · [Task index and progress](tasks/README.md)
+**DEVELOPMENT FROZEN · 04/12/2026.** The [academic release](academic-release.md) corresponds to Báo cáo 2. The historical records below describe prior development and verification.
 
-P01 is **ACCEPTED**. The repository scaffold, fixed 38-feature contracts and local PostgreSQL/pgvector setup have acceptance evidence in `docs/logs/P01.md`.
+## Redesign
 
-P02 is **closed / PASS**. `data/standardized/` is the accepted 507-image candidate dataset for P03–P12. Human visual review of the P02 crop/resize images passed.
+The owner-authorized `codex/data-driven-redesign` branch preserves `d8ef9db` and adds the 108-position [spatial-gradient profile](feature_spec.md#spatial-gradient-108-v1), a PostgreSQL schema dedicated to its snapshots, exact ranking and the corresponding Streamlit mode. The technical corpus is 507 candidates, with 505 stored gallery rows and two separate functional queries. See [design evolution](design-evolution.md) and `outputs/redesign` in the parent workspace for frozen comparisons and query evidence. The [manual acceptance guide](manual-acceptance.md) and [algorithm explanation](algorithm-explanation.md) cover the explainability mode. Academic corpus eligibility, unseen external testing and owner acceptance remain open.
 
-P03 is **PARTIAL**. The default trunk backend is the P03.2-AUTO iteration 03 `hybrid` method. It reached 4/6 usable calibration masks and 3/12 usable in the independent qualitative review. Both acceptance targets remain open. The X0–X8 measurements are implemented and await formula and validity acceptance. V2 is experimental and available through `method='v2'`. P03-FINAL/V3 contains annotation curation, dataset splits, SLIC evaluation and handcrafted region-feature exports. The audit found no V3 trainer, fitted model or inference backend.
+## Historical Stage I
 
-P04–P07 and P09–P11 are **NOT IMPLEMENTED**. P08 has executable shared contracts, component result assembly and synthetic fixtures from 03/08. Its production extractor remains a placeholder. P12 is **PARTIAL** with regression tests and phase evidence, and end-to-end retrieval evaluation is pending.
+Stage I TASK-A handoff, 2026-12-02. See the [task index](tasks/README.md), [M1 handoff](logs/TASK-A-m1-handoff.md) and [official module contract](module_contract.md).
 
-The [03/08 test foundation](testing.md#foundation-and-missing-tests) recorded **58 passed**, including the 14 synthetic contract tests and local PostgreSQL/pgvector, with zero skips. The 01/08 audit preserves the targeted Ruff findings for ignored V2 scripts and links the local recovery checkpoint. Documentation checks in the later setup steps carry no new implementation or real-image quality claims.
+| Area | Verified status |
+| --- | --- |
+| P01/P02 | Accepted. The canonical RGB preprocessing produces 768 × 1024 images and the accepted 507-image candidate corpus is handled outside Git. |
+| TA-01–TA-04 | Owner-accepted in their recorded scopes. This includes baseline recovery, synthetic formula and validity, the typed Hybrid adapter, and fixture orchestration. |
+| P03 | **PARTIAL.** Hybrid AUTO iteration 03 remains the default. Its historical quality results missed both targets (4/6 versus 5/6 calibration and 3/12 versus 9/12 independent review). The typed adapter currently leaves X0–X3 invalid. X4–X8 depend on the quality of each observation. |
+| V3 | Closed after one development-only round. Mean IoU improved on validation, but usable masks stayed at 2/14 and two Hybrid-usable thin cases regressed. Experimental code and the private model/evidence are preserved. |
+| P08 | **PASS on synthetic fixtures.** The orchestrator and shared result types are implemented. Accepted B/C providers, production profile and integrated production acceptance are pending. |
+| M1 / TA-05 | TASK-A interface ready for handoff. Whole-team M1 **PENDING**. B/C progress is unverified from upstream. TA-05 has not started. |
+| Production gates | A01/A02/A24/A25 remain open. LIMITED has not been approved. B/C phases and P12 await provider, extraction, gallery and retrieval evidence at their respective gates. |
 
-The three implementation packages remain **UNASSIGNED**. On this preparation workspace, the approved `develop` base and clone distribution are still pending. Actual-data verification depends on the corresponding versioned datasets and reference/evidence artifacts, and DB verification needs a configured local service. See the [agent quickstart](agent_quickstart.md) for independent fixture work and prerequisites.
+The [TASK-A log](logs/TASK-A.md) records exact test outcomes, status distinctions and evidence provenance. Data or model archives require the [authorized artifact workflow](dataset_setup.md).

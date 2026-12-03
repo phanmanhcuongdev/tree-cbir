@@ -1,8 +1,18 @@
 # tree-cbir agent instructions
 
-Build a local modular monolith that stores and retrieves mature woody-tree images using the fixed handcrafted X0–X37 vector. Preserve the accepted P01/P02 foundation, interfaces and user work.
+Build a modular monolith that stores and retrieves mature woody-tree images. Preserve the accepted P01/P02 image contract, the source dataset and user work.
+
+## Current redesign scope
+
+The project owner authorized a redesign from `d8ef9db` on `codex/data-driven-redesign`. Use the versioned [108-position spatial-gradient representation](docs/feature_spec.md#spatial-gradient-108-v1) for the redesign gallery. Retain the 38-position implementation and its PostgreSQL tables for baseline replay. The historical task ownership, X0–X37 semantics, A01–A25 choices and iteration limits below govern legacy results only. Record experiment choices, split custody and outcomes in [design evolution](docs/design-evolution.md). Pretrained vision, external inference, labels at runtime and holdout-driven tuning remain prohibited.
+
+Use the verified P02 manifest and local corpus. Keep redesign migrations in the distinct `tree_cbir_redesign` schema and prevent profile mixing. Work in this worktree and preserve `codex/final-integration`, its gallery, reports and evidence. Publish changes only when authorized.
+
+## Historical X0–X37 workflow
 
 ## Start or resume
+
+Sync the approved `develop` baseline via the [team workflow](docs/team_workflow.md#sync-develop-and-work-on-a-claim). TASK-A Stage I is owner-accepted within its recorded scope. Check the [M1 handoff](docs/logs/TASK-A-m1-handoff.md) for the B/C interface, pending provider evidence and TA-05 gate.
 
 1. Open the [task index](docs/tasks/README.md), select TASK-A/B/C and verify the owner's claim approval and task branch in the [team workflow](docs/team_workflow.md#claim-and-branch-workflow). A selection alone does not assign a person or authorize implementation. The [copy-ready prompts](docs/agent_quickstart.md) work with any coding agent.
 2. Read the selected package's agent entry point, [project status](docs/status.md) and the corresponding `docs/tasks/progress/TASK-*.md`. On resume, follow its checkpoint and next incomplete subtask. Read the other package documents only where an approved integration requires their interfaces.

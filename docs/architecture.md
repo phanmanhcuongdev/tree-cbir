@@ -1,5 +1,23 @@
 # Architecture
 
+## Spatial-gradient redesign
+
+```mermaid
+flowchart LR
+    A[P02 catalog and JPEG checksums] --> P[Shared canonical RGB]
+    U[Streamlit upload] --> P
+    P --> F[Spatial gradient 108]
+    F --> D[(tree_cbir_redesign PostgreSQL schema)]
+    F --> S[Exact ranking with input-information gate]
+    D --> S
+    S --> T[Top 5 or explicit insufficiency]
+    T --> U2[Result images and per-cell JSON trace]
+```
+
+`scripts/build_redesign_gallery.py` verifies the catalog, extracts all candidates and publishes the selected gallery atomically. `redesign_database.py` owns migration, snapshot DTOs and compatibility. `services/structure_retrieval.py` loads a read-only snapshot and ranks. `structure_ui.py` handles presentation for a configured `TREE_CBIR_STRUCTURE_GALLERY`. Image bytes remain local and are verified on read. See [contracts](module_contract.md#current-redesign-contracts) and [design evolution](design-evolution.md).
+
+## Historical X0–X37 architecture
+
 The system is a **modular monolith**. Streamlit calls application services in the same application. Services coordinate feature extraction and ranking and use PostgreSQL/pgvector through the persistence layer. Image files remain local. [Requirements](requirements.md) · [Executable module contracts](module_contract.md)
 
 ```mermaid

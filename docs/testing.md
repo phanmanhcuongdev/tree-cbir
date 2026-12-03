@@ -1,5 +1,9 @@
 # Testing
 
+## Spatial-gradient redesign
+
+Run `python -m pytest tests/unit/test_structure_descriptor.py tests/integration/test_redesign_gallery.py` using the verified Python environment and a reachable, isolated PostgreSQL service. Use `scripts/redesign_evidence.py` with a published snapshot and true non-member queries for exact-reference and Streamlit tests. Use `scripts/redesign_benchmark.py` with the frozen labels, split, profile and prior raw legacy results for morphology comparison. Do not select new settings on the assessment outputs.
+
 Test mathematical correctness, real-image quality and integrated functionality separately. Record exact commands, commit/profile, environment, exit code, counts, actual results and elapsed time. Use the [acceptance criteria](acceptance_criteria.md) for status and the [evaluation protocol](team_preparation/evaluation_protocol.md) for real evidence.
 
 ## Test tiers and commands

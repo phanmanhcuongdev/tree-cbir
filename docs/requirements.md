@@ -7,15 +7,17 @@ The academic assignment is to build a multimedia database system that stores and
 | ID | Requirement | Acceptance evidence |
 | --- | --- | --- |
 | R01 | Collect at least 500 images of mature woody trees. Each accepted image contains one complete, centered tree, photographed from a horizontal, side-on viewpoint with comparable framing, uniform output dimensions and comparable subject scale/aspect. File format is flexible. Describe similarities and differences observed in the dataset. | Manifest and automated decode/dimension checks for at least 500 accepted images, a visual review record for subject/framing, and examples of shared and differing traits. |
-| R02 | Define features that describe both similarity and difference between trees. Explain each feature and its information value. | Ordered X0–X37 specification, worked examples, and evidence showing when groups help or hinder retrieval. |
-| R03 | Implement the specified extraction algorithms/tools and a database to manage extracted image features. | Tested extraction and repeatable ingestion of the accepted corpus with database round trips for values, validity, group slices, and image references. |
+| R02 | Define features that describe both similarity and difference between trees. Explain each feature and its information value. | Versioned ordered feature specification, examples and comparison of plausible representations. |
+| R03 | Implement the specified extraction algorithms/tools and a database to manage extracted image features. | Tested extraction and repeatable ingestion with database round trips for descriptor values, usability, profile identity and image references. |
 | R04 | Accept a new tree image and return five images in decreasing order of content similarity. | End-to-end query from an image outside the gallery, with five distinct eligible gallery images and reproducible ranking. The insufficient-coverage failure case is tested separately. |
 | R04A | Show the system block diagram and document each block's responsibilities, inputs, outputs, and the workflow. | An accurate architecture diagram, module and data contracts, and offline and online flows corresponding to the delivered implementation. |
-| R04B | Illustrate intermediate feature values and similarity calculations during an image query. | A trace linking preprocessing and masks to raw and normalized values, validity, group distances, weights, coverage adjustments and final scores for a demonstrable query. |
+| R04B | Illustrate intermediate feature values and similarity calculations during an image query. | A trace linking preprocessed input to descriptor values, usable evidence, intermediate distances, weights and final scores for a demonstrable query. |
 | R04C | Evaluate the results achieved. | A reproducible evaluation on held-out queries with defined relevance judgments, comparisons, measurements, and documented limitations. |
 | R05 | Demonstrate the working system. | A runnable local setup and demo showing ingestion, an unseen input query, ranked results and an inspectable calculation trace. |
 
 ## Project engineering requirements
+
+For the redesigned system, the X0–X37-specific portions of E02–E05 and the normalization and ranking contract below concern baseline replay. The redesigned requirements are a versioned 108-position descriptor in natural bounds, identical extraction and float32 projection for gallery and query, and exact bounded per-cell ranking with explicit input eligibility. The two gallery schemas and profile identities remain disjoint. E01 and E06–E08 continue to apply. The algorithm policy continues to prohibit pretrained vision and external inference. Its restriction to the 38 specific positions is superseded for this profile by the project owner's redesign decision. [Current representation](feature_spec.md#spatial-gradient-108-v1) · [Evidence and design decisions](design-evolution.md).
 
 | ID | Requirement |
 | --- | --- |

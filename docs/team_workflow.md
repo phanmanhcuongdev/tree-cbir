@@ -1,11 +1,11 @@
 # Team workflow
 
-The three packages and their readiness gates are defined in the [task index](tasks/README.md). Technical path accountability is defined in [shared-file ownership](team_preparation/shared_file_ownership.md). All packages remain **UNASSIGNED** at handoff.
+The three packages and their readiness gates are defined in the [task index](tasks/README.md). Technical path accountability is defined in [shared-file ownership](team_preparation/shared_file_ownership.md). See the task index for the current ownership record.
 
 ## Claim and branch workflow
 
 1. The project owner confirms claims in the team coordination channel or in a reviewed edit to the claim table in `docs/tasks/README.md`. Each member selects a distinct package. When a claim is accepted, record it in the index, package header and corresponding progress record. An agent prompt selecting a package does not replace owner confirmation.
-2. Use the approved GitHub `develop` baseline after publication and remote-clone verification. See the [final handoff](team_preparation/final_handoff.md) for status and member clone commands. Check `git status --short` before switching branches and use a separate clean worktree when needed.
+2. Use the [approved `develop` synchronization workflow](#sync-develop-and-work-on-a-claim). Check `git status --short` before switching branches and use a separate clean worktree when needed.
 3. From a clean checkout after `develop` is available and its SHA is communicated, create only the claimed branch from it. Verify the base with `git log -1 --oneline develop`. Run one matching branch command:
 
    ```powershell
@@ -15,7 +15,21 @@ The three packages and their readiness gates are defined in the [task index](tas
    ```
 
 4. Use small commits with scope and stable checklist ID, for example `feat(trunk): preserve X7 basal band (TA-02)` or `test(retrieval): cover missing-group ties (TC-03)`. Stage explicit reviewed paths. Exclude `.env`, dataset binaries, sealed labels, caches, unapproved reports and large experiment outputs. Store approved artifacts through the team's internal channel and reference their hashes/versions. Preserve original evidence and checkpoints when adding experiments.
-5. After remote publication is authorized in a later preparation step, submit PRs to `develop`. The description lists task and subtask IDs, stage/milestones, changed interfaces, validation commands and real/fixture status, data/artifact provenance and pending approvals. Request the accountable shared-file task and affected consumers for review. An independent Stage I PR may merge first when its test paths run without a producer. Avoid unrelated reformatting and coordinate database migrations and changing schemas with B.
+5. When authorized, submit PRs to `develop`. Preserve private history and artifacts in a separate checkout. Audit every commit reachable from the outgoing branch beyond the reviewed base. Never bypass GitHub review or CI requirements. The description lists task and subtask IDs, stage/milestones, changed interfaces, validation commands and real/fixture status, data/artifact provenance and pending approvals. Request the accountable shared-file task and affected consumers for review. An independent Stage I PR may merge first when its test paths run without a producer. Avoid unrelated reformatting and coordinate database migrations and changing schemas with B.
+
+## Sync develop and work on a claim
+
+```powershell
+git clone https://github.com/phanmanhcuongdev/tree-cbir.git
+cd tree-cbir
+git status --short --branch
+git fetch origin --prune
+git switch develop
+git merge --ff-only origin/develop
+git rev-parse HEAD origin/develop
+```
+
+Confirm a clean worktree and matching `develop` SHAs. If the checkout has local divergence, keep those commits and use a separate reviewed worktree. For a new claim, start only the assigned branch from the verified `develop`. On an existing feature branch, fetch and inspect `git log --left-right --oneline HEAD...origin/develop`. Coordinate integrating the approved base with the task owner and review any conflicts before continuing. Never reset or force-push a shared branch. Use the configured remote name if it differs from `origin`.
 
 ## Coordination and integration order
 
