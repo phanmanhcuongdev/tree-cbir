@@ -102,6 +102,14 @@ def main():
     }
     (args.output / "database.json").write_text(json.dumps(database, indent=2), encoding="utf-8")
     backend = experimental_backend(batch, registrations)
+    database["retrieval_eligible_by_self_comparison"] = sum(
+        bool(reference(candidate, [candidate], backend.profile)[0]) for candidate in backend.records
+    )
+    database["ranking_profile"] = backend.profile.profile_id
+    database["ranking_weights"] = dict(
+        zip(FEATURE_GROUP_SLICES, backend.profile.weights, strict=True)
+    )
+    (args.output / "database.json").write_text(json.dumps(database, indent=2), encoding="utf-8")
     observations = {item.image.image_id: item for item in batch.observations}
     for path in args.queries:
         source = path.read_bytes()

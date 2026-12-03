@@ -2,6 +2,8 @@
 
 **2026-12-03 final integration.** On the owner-authorized local branch `codex/final-integration`, PostgreSQL replay and the new reader validate both pgvector columns as exact float32 projections. JSONB group values retain float64. The smoke stored and read 20/20 observations under `final-integration-dev-v2`. Focused PostgreSQL, extraction and retrieval regression passed 80 tests. The CLI checkpoints raw results per image and commits one complete selected gallery transaction.
 
+Code checkpoint `8eb4975`. The 20-image real replay used the same fit and raw checkpoints. The corpus gallery `final-integration-corpus-v1` committed and returned 505/505 rows after a 661.02 s checkpointed extraction pass. Fit, write, and read took 0.106 s, 6.408 s, and 0.193 s respectively. Two P02 candidates were held out as functional queries. Independent review of academic corpus eligibility remains pending.
+
 [Task entry point](../TASK-B.md#agent-entry-point) · [Resume procedure](../../team_workflow.md#resume-after-interruption) · [Acceptance criteria](../../acceptance_criteria.md)
 
 | Field | Current record |

@@ -21,3 +21,5 @@
 Record exact test commands/results, code and artifact IDs, experiment rounds and decisions in [the TASK-A log](../../logs/TASK-A.md).
 
 The 2026-12-03 final integration uses `codex/final-integration` from `161ee75`. All five registered callbacks completed on 20/20 development gallery images. Five images had valid measurements. The fit had ten active dimensions. The frozen Hybrid and validity gates remain in use. A01/A02 and independent quality review remain open.
+
+Code checkpoint `8eb4975`. The experimental corpus run processed 505 gallery images and two separate query images. All 507 source and standardized checksums were verified. The 505-image gallery has 12 active dimensions and 21 observations with any valid measurement. The full authorized regression passed 315 tests, with one sealed split test excluded. Evidence is in the parent workspace at `outputs/report-2/final-evidence`. Technical integration is demonstrated. Full academic acceptance and quality gates remain pending.

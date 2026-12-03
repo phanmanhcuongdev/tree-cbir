@@ -2,6 +2,8 @@
 
 **2026-12-03 final integration.** The development PostgreSQL gallery served three eligible matches for 103.jpg. An independent exact calculation and Streamlit AppTest agreed. The experimental profile retains coverage thresholds 0.50/0.45 and preserves the proposal's relative weights across active groups. Trunk and canopy must both have active dimensions to construct the profile. Relevance and release approval remain open.
 
+Code checkpoint `8eb4975`. On the 505-image snapshot, the Streamlit PostgreSQL backend returned a stable, independently verified Top 5 for 103.jpg from 19 eligible candidates, and abstained on 113.jpg. The trace, original, canonical RGB, masks, ROI and result images are archived under `outputs/report-2/final-evidence/query-corpus-v1` in the parent workspace. Independent relevance metrics and production approval remain pending.
+
 [Task entry point](../TASK-C.md#agent-entry-point) · [Resume procedure](../../team_workflow.md#resume-after-interruption) · [Acceptance criteria](../../acceptance_criteria.md)
 
 | Field | Current record |
