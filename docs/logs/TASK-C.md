@@ -1151,3 +1151,45 @@ Publish only the three owned source/test files and task notes; exclude actual
 drafts, derivative masks, dataset and private reports. Next work requires the
 remaining root-domain/provenance and protocol decisions, and accepted M2/M3;
 another reviewer is explicitly not an outstanding dependency.
+
+## 2026-12-03 — Verified newly saved 333.jpg root inspection region
+
+User reports the yellow region is finished. Read the latest saved revision at
+`2026-12-03T10:05:02.997172+00:00`: it has one root polygon, one tree polygon and
+one manually drawn root-review ROI. Author/reviewer are `phanthek2`; independent
+creation, self-review and inspected-root flags are true. Required metadata is
+present and there are no context class conflicts on this image. Do not keep
+reporting that the inspected-base ROI is absent.
+
+Strict reference validation finds only **9 root pixels outside the ROI**, out of
+16,402 total (0.05487%). Preserve the user's polygons; do not auto-expand the
+inspected region or claim the strict export passes. No redraw is needed for the
+separate exploratory diagnostic: its domain is exactly the manually drawn ROI
+intersected with known, non-conflicting manual labels, excluding human ignore.
+The nine unsupported source pixels are explicitly disclosed outside the domain.
+This does not change the strict scorer/exporter or frozen protocol requirements.
+
+Compared to the existing matching replacement run, with image/freeze/trace
+identity checks and no new inference: **16,393 supported positive root pixels**,
+16,423 total scored pixels, TP=0, FP=0, FN=16,393. The saved root mask is missing;
+counted as empty for diagnostic error accounting, with its original
+`UNCERTAIN_DETECTION` state retained. IoU, recall and Dice are **0**; precision
+is undefined. The missing root candidate is a pipeline limitation, not a missing
+human annotation or verified absence. One coarse self-reviewed development case
+cannot establish overall quality or support tuning before split confirmation.
+
+Artifacts: `outputs/evaluation/task_c_root_333_2026-12-03/` contains report.json,
+the manual-derived root/domain/excluded-9-pixel masks, derivation policy and
+checksum-pinned replay script. Report SHA-256:
+`92cf66a8b2a949aab635175db887a6324fc6479eb2a880208ff7ada647e1e000`.
+
+```powershell
+./.venv/Scripts/python.exe outputs/evaluation/task_c_root_333_2026-12-03/replay.py
+```
+
+Exit 0, replay PASS; derived-mask hashes, original prediction-trace hash and
+exact arithmetic verified. All original human draft content remained unchanged.
+No source code or algorithm changed; reuse the prior 20-pass scorer/annotation
+tests and code checkpoint `0b2d0f7`. Rounds remain 0; acceptance NOT_CLAIMED.
+Next work is protocol/split confirmation and bounded diagnosis of missing root
+candidates, then accepted M2/M3 integration. Do not require another reviewer.
