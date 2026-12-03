@@ -789,3 +789,95 @@ extra image format or a requirement to substitute A's trunk labels. Actual M2/M3
 and owner decisions remain pending. Code checkpoint is still `f5fe254`; no
 production source or dependency changed, so earlier synthetic regression evidence
 is retained without repeating unrelated tests.
+
+## 2026-12-03 — TC-05 human-reference workflow
+
+### Scope and actual progress
+
+The user requested further Task C work after clarifying that TC-05–TC-07 are
+still incomplete. Resumed clean branch at `50655d61ae99c0b492b6ee7c49a89ae058324309`;
+fetch found no new upstream A/B work. The six-image runtime report still has no
+valid X20–X37 and no qualified reference masks. No unsupported reliability or
+validity flags were enabled to hide that outcome.
+
+Implemented an actionable human labeling workflow for TC-05 in owned paths:
+`segmentation/root_annotation.py`, `scripts/evaluate.py` and
+`tests/unit/test_root_annotation.py`. It is an offline evaluation utility, not an
+additional product query page. Root/context inference imports no annotation
+inputs and the P11 app flow is unchanged. No dependency, SQL, shared contract,
+producer algorithm, root/color threshold or production registration changed.
+Algorithm-improvement rounds remain **0** until qualified development evidence is
+available. Actual root/context quality and M2/M3/M4 acceptance remain **BLOCKED**.
+
+### Delivered behavior
+
+- The editor creates a versioned draft project from exact checksum-matching P02
+  source images. Default selection is only the six already exposed AUTO
+  calibration IDs. It displays original RGB only, never predictions, holdout
+  lists, model suggestions or generated reference labels.
+- People draw canonical x/y polygons for roots, other tree pixels, ground,
+  background, uncertain/ignore and inspected root ROI. The library rasterizes
+  exactly that entered geometry using pinned half-up rounding and OpenCV fill.
+  Unpainted pixels remain ignored; tree reference includes manually marked roots.
+  Overlapping positive classes, unsupported root visibility, uninspected absence,
+  invalid coordinates and incomplete reviewer/independence metadata block export.
+- Saving appends immutable draft revisions; exports create new reference folders
+  with source/mask hashes and annotation author/reviewer/date/version. Export is
+  explicitly `reference_draft_not_frozen`, not algorithm acceptance or owner
+  approval. Author/reviewer claims must be provided truthfully by people; the
+  software cannot certify their identity, independence or annotation quality.
+- The loopback-only HTTP interface supports source-image reads and explicit
+  manual save/export. It limits POST size/content type, rejects unrelated browser
+  origins and case traversal, and rechecks source integrity. No external service
+  is used. User messages are in Vietnamese for common labeling errors.
+- A binder consumes all reviewed references and the already frozen prediction
+  traces. It rejects missing cases, stale unreviewed edits and source-version
+  mismatches, verifies reference/prediction masks, retains actual component
+  states and records the prediction checkpoint/freeze hash. A missing prediction
+  becomes an empty mask only for error accounting; it never becomes confirmed
+  absence. The resulting evaluation protocol remains a draft without approval.
+
+### Executed commands and evidence
+
+New ignored evidence directory: `outputs/evaluation/task_c_annotation_2026-12-03/`.
+All commands use `./.venv/Scripts/python.exe` from the repository root.
+
+| Check | Command / procedure | Observed result |
+| --- | --- | --- |
+| Initial polygon/HTTP and pixel math | `-m pytest -q tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py --junitxml=outputs/evaluation/task_c_annotation_2026-12-03/annotation_tests.xml` | Exit 0, 15 passed, 3.96 s before binder additions. |
+| Final focused annotation/binder consumers | `-m pytest -q tests/unit/test_root_annotation.py tests/unit/test_root_evaluation.py tests/unit/test_retrieval.py --junitxml=outputs/evaluation/task_c_annotation_2026-12-03/focused_fixed.xml` | Exit 0, **31 passed**, 0 failed/skipped, 6.25 s. |
+| Complete available unit regression | `-m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=outputs/evaluation/task_c_annotation_2026-12-03/unit_regression.xml` | Exit 0, **245 passed**, 0 failed/skipped, **2 deselected/BLOCKED**, 47.44 s. No private/held-out A artifacts were opened. |
+| Browser interaction | Installed Chrome headless, fresh isolated profile, synthetic JPEG/project and temporary local server; actual canvas clicks, unfinished-layer guard, metadata validation, save, reviewed export and reload | **PASS**, `browser_result_v3.json`, captured DOM/log and `annotation_browser_fixture_v3.png`. Browser-generated polygons are explicitly synthetic test fixtures and are never copied into the real project. |
+| Scoped hygiene | Ruff lint and format on all 22 C Python paths; whitespace check | PASS, ruff_check.log / ruff_format.log. No new library installed for browser testing. |
+| Real project creation | `scripts/evaluate.py --init-annotations outputs/evaluation/task_c_annotation_2026-12-03/human_project --output outputs/evaluation/task_c_annotation_2026-12-03/project_creation.json` | Exit 0, `DRAFT_NO_HUMAN_LABELS_YET`, six source cases, no real references generated. |
+| Editor startup | `scripts/evaluate.py --serve-annotations outputs/evaluation/task_c_annotation_2026-12-03/human_project/project.json --port 8766` | Service running at http://127.0.0.1:8766; GET /api/project confirmed six cases. `handoff_state.json` recorded zero reviewed real references at that check. |
+
+An intermediate export test found a UTC alias NameError after import formatting;
+fixed the alias and retained the failed focused XML. A browser negative-test
+assertion also had a non-ASCII PowerShell input encoding mismatch; corrected the
+test harness and verified the final UI on Chrome. Final focused/full tests and
+browser check pass. No assertion or runtime quality guard was weakened.
+
+### Handoff and remaining human input
+
+The editor was started as the task's local helper (exec session 57649). It is not
+publicly hosted and does not require M2/M3. If the process ends, restart with the
+documented command; do not reinitialize over the existing project. All real
+annotation changes made through the UI stay private in ignored `human_project`.
+No author name, reviewer, reference polygon, absence judgment or independence
+declaration was supplied by the agent for actual tree images.
+
+Next action is human input: people annotate/review the selected original images,
+then use the documented binder command and record the applicable protocol/owner
+decisions before quality scoring. Only then is there qualified evidence to
+diagnose/tune C's root/context method within the bounded budget. The current
+source tool and data-entry readiness do not complete TC-05. TC-06/TC-07 still need
+accepted A/B artifacts and real evaluation. This is a concrete reference-data
+handoff, not a claim that all independent C requirements are finished.
+
+Code checkpoint: `68ef1cfd4899ffc721d2c600fe75e7e6d85f0f2d`. The existing six-case
+prediction artifacts were produced at `f5fe254`, remain immutable and are not
+re-extracted against labels. Publish source/tests and the three owned task docs
+through the already authorized `feature/root-context` branch; exclude all actual
+and synthetic image/label artifacts, browser profiles and local evidence. No
+direct develop/main merge or production approval is implied.
