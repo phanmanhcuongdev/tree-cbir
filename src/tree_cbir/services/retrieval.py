@@ -1,5 +1,6 @@
 """Image query orchestration and an explicitly selected synthetic demo backend."""
 
+import json
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
@@ -248,6 +249,89 @@ class RetrievalBackend:
         ):
             raise ValueError("gallery image does not match its published SHA-256")
         return source
+
+
+def backend_from_prepared_gallery(
+    batch,
+    *,
+    registrations: tuple[ComponentRegistration, ...],
+    ranking_profile: RankingProfile,
+    normalize_features: Callable,
+    read_image: Callable[[str], bytes],
+    expected_image_sha256: Mapping[str, str],
+    expected_manifest_sha256: str,
+) -> RetrievalBackend:
+    """Consume B's complete PreparedGalleryBatch and A's accepted registrations.
+
+    Expected image hashes and manifest digest come from the separately published
+    M3 snapshot. This adapter reads no SQL, fits nothing, and grants no release
+    approval. Saved normalization is checked against B's frozen-fit operation
+    (absolute tolerance 1e-12 for float serialization), never refitted on queries.
+    """
+    if batch.profile.kind != ExtractionProfileKind.PRODUCTION:
+        raise ValueError("gallery adapter requires a production extraction profile, not fixtures")
+    if (
+        not isinstance(expected_manifest_sha256, str)
+        or len(expected_manifest_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in expected_manifest_sha256)
+        or batch.manifest_sha256 != expected_manifest_sha256
+    ):
+        raise ValueError("gallery manifest does not match the published snapshot")
+    if not batch.manifest_id.strip() or batch.fit.fit_manifest_id != batch.manifest_id:
+        raise ValueError("normalization fit belongs to another gallery manifest")
+    registrations = tuple(registrations)
+    if (
+        not registrations
+        or not all(isinstance(item, ComponentRegistration) for item in registrations)
+        or {item.group for item in registrations} != set(batch.profile.component_versions)
+    ):
+        raise ValueError("registrations must cover exactly the pinned extraction components")
+    normalizer = FrozenFitNormalizer(batch.fit, ranking_profile, normalize_features)
+    query = ExtractorQuery(batch.profile, registrations, normalizer.ranking_profile, normalizer)
+    expected = dict(expected_image_sha256)
+    observed = {}
+    records = []
+    for item in tuple(batch.observations):
+        image = item.image
+        if image.split != "gallery" or image.image_id in observed:
+            raise ValueError("gallery snapshot requires unique gallery-only observations")
+        observed[image.image_id] = image.standardized_sha256
+        if image.standardized_sha256 != expected.get(image.image_id):
+            raise ValueError("gallery image differs from the published snapshot")
+        extraction = replace(
+            item.extraction
+        )  # Revalidate mutable array shapes/dtypes/finite values.
+        if extraction.profile is None or extraction.profile.identity != batch.profile.identity:
+            raise ValueError("gallery observation has an incompatible extraction profile")
+        record = normalizer.record(image.image_id, item.normalized)
+        if np.any(item.normalized.valid & ~extraction.valid):
+            raise ValueError("saved normalization invented valid gallery dimensions")
+        recalculated = normalizer(extraction)
+        if not np.array_equal(record.valid, recalculated.valid) or not np.allclose(
+            record.normalized, recalculated.normalized, rtol=0, atol=1e-12
+        ):
+            raise ValueError("saved normalized values do not match the frozen gallery fit")
+        records.append(record)
+    if observed != expected:
+        raise ValueError("gallery snapshot is incomplete against the published image manifest")
+    snapshot_digest = sha256(
+        json.dumps(
+            {
+                "manifest": expected_manifest_sha256,
+                "extractor": batch.profile.identity,
+                "fit": batch.fit.fit_id,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    return RetrievalBackend(
+        query,
+        tuple(records),
+        f"{batch.manifest_id}:{snapshot_digest}",
+        expected,
+        read_image,
+    )
 
 
 def load_backend(spec: str | None = None) -> RetrievalBackend | None:

@@ -411,6 +411,150 @@ def test_backend_snapshot_rejects_fixtures_mixed_versions_and_wrong_image(synthe
         replace(backend, records=(backend.records[0], backend.records[0]))
 
 
+def prepared_snapshot_double(scene):
+    """B-shaped published snapshot on synthetic data, never an accepted real gallery."""
+    from types import SimpleNamespace
+
+    from tree_cbir.models import FeatureExtractionResult
+
+    source = production_shaped_backend(scene)
+    fit = SimpleNamespace(
+        feature_profile_id=source.profile.extractor_id,
+        fit_id=source.profile.fit_id,
+        fit_manifest_id="synthetic-published-batch",
+        active=source.profile.active.copy(),
+        clip_out_of_range=True,
+    )
+    observations = tuple(
+        SimpleNamespace(
+            image=SimpleNamespace(
+                image_id=record.image_id,
+                split="gallery",
+                standardized_sha256=source.image_sha256[record.image_id],
+            ),
+            extraction=FeatureExtractionResult(
+                record.normalized.copy(),
+                record.valid.copy(),
+                profile=source.query.extraction_profile,
+            ),
+            normalized=SimpleNamespace(
+                values=record.normalized.copy(),
+                valid=record.valid.copy(),
+                fit_id=source.profile.fit_id,
+            ),
+        )
+        for record in source.records
+    )
+    batch = SimpleNamespace(
+        profile=source.query.extraction_profile,
+        fit=fit,
+        manifest_id=fit.fit_manifest_id,
+        manifest_sha256="c" * 64,
+        observations=observations,
+    )
+
+    def normalize(values, valid, *, fit, feature_profile_id):
+        assert feature_profile_id == fit.feature_profile_id
+        return SimpleNamespace(values=values.copy(), valid=valid.copy(), fit_id=fit.fit_id)
+
+    kwargs = dict(
+        registrations=source.query.registrations,
+        ranking_profile=source.profile,
+        normalize_features=normalize,
+        read_image=source.read_image,
+        expected_image_sha256=dict(source.image_sha256),
+        expected_manifest_sha256="c" * 64,
+    )
+    return batch, kwargs
+
+
+def test_prepared_gallery_adapter_wires_query_and_freezes_published_records(synthetic_tree_factory):
+    from tree_cbir.services.retrieval import backend_from_prepared_gallery
+
+    batch, kwargs = prepared_snapshot_double(synthetic_tree_factory())
+    backend = backend_from_prepared_gallery(batch, **kwargs)
+    assert len(backend.records) == 6 and backend.gallery_id.startswith(batch.manifest_id + ":")
+    _, _, result = retrieve(
+        fixture_png(25), extract=backend.query, gallery=backend.records, profile=backend.profile
+    )
+    assert result.status == "ok" and result.matches[0].image_id == "candidate-5"
+    batch.observations[0].normalized.values[:] = 0.9
+    assert backend.records[0].normalized[4] == 0
+    kwargs["expected_image_sha256"].clear()
+    assert len(backend.image_sha256) == 6
+    assert backend.image_bytes("candidate-0") == kwargs["read_image"]("candidate-0")
+
+
+def test_prepared_gallery_identity_changes_with_the_normalization_fit(synthetic_tree_factory):
+    from dataclasses import replace
+
+    from tree_cbir.services.retrieval import backend_from_prepared_gallery
+
+    scene = synthetic_tree_factory()
+    first, options = prepared_snapshot_double(scene)
+    before = backend_from_prepared_gallery(first, **options)
+    second, options = prepared_snapshot_double(scene)
+    second.fit.fit_id = "different-synthetic-fit"
+    options["ranking_profile"] = replace(options["ranking_profile"], fit_id=second.fit.fit_id)
+    for observation in second.observations:
+        observation.normalized.fit_id = second.fit.fit_id
+    after = backend_from_prepared_gallery(second, **options)
+    assert before.gallery_id != after.gallery_id
+    assert before.image_sha256 == after.image_sha256
+
+
+@pytest.mark.parametrize(
+    "fault,message",
+    [
+        ("fixture", "production"),
+        ("manifest", "manifest"),
+        ("fit_manifest", "another"),
+        ("incomplete", "incomplete"),
+        ("duplicate", "unique"),
+        ("image", "image"),
+        ("normalization", "normalized values"),
+        ("invented_validity", "invented"),
+        ("registrations", "cover"),
+        ("empty_registry", "cover"),
+        ("query_split", "gallery-only"),
+    ],
+)
+def test_prepared_gallery_adapter_rejects_incompatible_or_incomplete_publication(
+    synthetic_tree_factory, fault, message
+):
+    from dataclasses import replace
+
+    from tree_cbir.models import ExtractionProfileKind
+    from tree_cbir.services.retrieval import backend_from_prepared_gallery
+
+    batch, kwargs = prepared_snapshot_double(synthetic_tree_factory())
+    if fault == "fixture":
+        batch.profile = replace(batch.profile, kind=ExtractionProfileKind.FIXTURE)
+    elif fault == "manifest":
+        kwargs["expected_manifest_sha256"] = "d" * 64
+    elif fault == "fit_manifest":
+        batch.fit.fit_manifest_id = "another-manifest"
+    elif fault == "incomplete":
+        batch.observations = batch.observations[:-1]
+    elif fault == "duplicate":
+        batch.observations = (batch.observations[0], *batch.observations)
+    elif fault == "image":
+        kwargs["expected_image_sha256"]["candidate-0"] = "e" * 64
+    elif fault == "normalization":
+        batch.observations[0].normalized.values[4] = 0.9
+    elif fault == "invented_validity":
+        batch.observations[0].normalized.valid[0] = True
+    elif fault == "registrations":
+        kwargs["registrations"] = kwargs["registrations"][:-1]
+    elif fault == "empty_registry":
+        batch.profile = replace(batch.profile, component_versions={})
+        kwargs["registrations"] = ()
+    elif fault == "query_split":
+        batch.observations[0].image.split = "query"
+    with pytest.raises(ValueError, match=message):
+        backend_from_prepared_gallery(batch, **kwargs)
+
+
 def test_backend_loader_is_explicit_and_hides_factory_exception_text(
     monkeypatch, synthetic_tree_factory
 ):
@@ -668,3 +812,77 @@ def test_b_frozen_gallery_fit_to_c_exact_ranking(tmp_path):
     assert gallery.fit.fit_id == fit_id  # Query application never refits the gallery.
     np.testing.assert_array_equal(gallery.fit.minimum, bounds[0])
     np.testing.assert_array_equal(gallery.fit.maximum, bounds[1])
+
+
+def test_actual_b_prepared_publication_to_a_query_and_c_backend(tmp_path, synthetic_tree_factory):
+    from hashlib import sha256
+
+    import numpy as np
+
+    from tree_cbir.models import FeatureExtractionResult
+    from tree_cbir.services.retrieval import backend_from_prepared_gallery
+    from tree_cbir.similarity import RankingProfile, rank
+
+    normalization = pytest.importorskip("tree_cbir.normalization")
+    if not hasattr(normalization, "fit_minmax"):
+        pytest.skip("requires B's prepared-gallery and frozen-fit implementation")
+    from tree_cbir.services.dataset import DatasetImage, prepare_gallery_batch
+
+    # Production-shaped test doubles only; no accepted M2/M3 or actual images are asserted.
+    supplied = production_shaped_backend(synthetic_tree_factory())
+    images = tuple(
+        DatasetImage(
+            record.image_id,
+            tmp_path / f"synthetic-unopened-{index}.png",
+            "1" * 64,
+            sha256(supplied.image_bytes(record.image_id)).hexdigest(),
+        )
+        for index, record in enumerate(supplied.records)
+    )
+
+    def extract(image):
+        values, valid = np.zeros(38), np.zeros(38, dtype=bool)
+        values[[0, 4, 9]] = [
+            17,
+            int(image.image_id.rsplit("-", 1)[1]),
+            int(image.image_id.rsplit("-", 1)[1]),
+        ]
+        valid[[0, 4, 9]] = True
+        return FeatureExtractionResult(values, valid, profile=supplied.query.extraction_profile)
+
+    batch = prepare_gallery_batch(
+        images,
+        manifest_id="synthetic-published-actual-b",
+        profile=supplied.query.extraction_profile,
+        extract=extract,
+    )
+    fit_id = batch.fit.fit_id
+    ranking = RankingProfile(
+        "synthetic-published-ranking",
+        batch.profile.identity,
+        fit_id,
+        batch.fit.active.copy(),
+        (0.5, 0.5, 0, 0, 0),
+        1,
+        1,
+    )
+    backend = backend_from_prepared_gallery(
+        batch,
+        registrations=supplied.query.registrations,
+        ranking_profile=ranking,
+        normalize_features=normalization.normalize_features,
+        read_image=supplied.read_image,
+        expected_image_sha256={image.image_id: image.standardized_sha256 for image in images},
+        expected_manifest_sha256=batch.manifest_sha256,
+    )
+    evidence = backend.query(synthetic_tree_factory().rgb)
+    result = rank(evidence.record, backend.records, backend.profile)
+    oracle = sorted(
+        ((1 - abs(0.5 - i) / 5, f"candidate-{i}") for i in range(6)),
+        key=lambda pair: (-pair[0], pair[1]),
+    )[:5]
+    assert [item.image_id for item in result.matches] == [pair[1] for pair in oracle]
+    assert [item.score for item in result.matches] == pytest.approx([pair[0] for pair in oracle])
+    assert all(not record.valid[0] for record in backend.records)
+    assert batch.observations[0].normalized.valid[0]  # B's supported-constant flag is preserved.
+    assert batch.fit.fit_id == fit_id and len(backend.records) == 6
