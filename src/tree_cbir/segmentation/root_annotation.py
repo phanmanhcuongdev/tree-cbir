@@ -121,15 +121,80 @@ def validate_annotation(data):
     return {"metadata": dict(data["metadata"]), "polygons": cleaned}
 
 
-def reference_masks(data):
-    """Rasterize only manually entered geometry; unpainted pixels stay ignored."""
-    data = validate_annotation(data)
+def _polygon_masks(data):
     masks = {}
     for name, polygons in data["polygons"].items():
         mask = np.zeros((1024, 768), dtype=np.uint8)
         for polygon in polygons:
             cv2.fillPoly(mask, [np.floor(np.asarray(polygon) + 0.5).astype(np.int32)], 1)
         masks[name] = mask.astype(bool)
+    return masks
+
+
+def inspect_annotation(data):
+    """Read-only drawing checks, not semantic review, scoring or label correction."""
+    data = validate_annotation(data)
+    masks = _polygon_masks(data)
+    metadata = data["metadata"]
+    tree = masks["tree"] | masks["root"]
+    conflicts = []
+    for names, pixels in (
+        (("tree", "ground"), tree & masks["ground"]),
+        (("tree", "background"), tree & masks["background"]),
+        (("ground", "background"), masks["ground"] & masks["background"]),
+    ):
+        pixels &= ~masks["ignore"]
+        if pixels.any():
+            y, x = np.nonzero(pixels)
+            _, _, stats, _ = cv2.connectedComponentsWithStats(
+                pixels.astype(np.uint8), connectivity=8
+            )
+            components = sorted(stats[1:].tolist(), key=lambda item: (-item[4], item[1], item[0]))
+            conflicts.append(
+                {
+                    "layers": list(names),
+                    "pixels": int(pixels.sum()),
+                    "box": [int(x.min()), int(y.min()), int(x.max()) + 1, int(y.max()) + 1],
+                    "components": len(components),
+                    "boxes": [[x, y, x + w, y + h] for x, y, w, h, _ in components[:50]],
+                }
+            )
+    try:
+        reference_masks(data)
+        geometry_error = None
+    except ValueError as error:
+        geometry_error = str(error)
+    missing = [
+        key
+        for key in ("author", "reviewer", "date", "version")
+        if not isinstance(metadata.get(key), str) or not metadata[key].strip()
+    ]
+    valid_date = False
+    if "date" not in missing:
+        try:
+            date.fromisoformat(metadata["date"])
+            valid_date = True
+        except ValueError:
+            pass
+    declarations = [key for key in ("independent", "reviewed") if metadata.get(key) is not True]
+    return {
+        "mode": "manual_drawing_preflight_not_quality_acceptance",
+        "geometry_error": geometry_error,
+        "conflicts": conflicts,
+        "missing_fields": missing,
+        "valid_date": valid_date,
+        "missing_declarations": declarations,
+        "without_positive_regions": [
+            key for key in ("ground", "background") if not (masks[key] & ~masks["ignore"]).any()
+        ],
+        "export_ready": geometry_error is None and not missing and valid_date and not declarations,
+    }
+
+
+def reference_masks(data):
+    """Rasterize only manually entered geometry; unpainted pixels stay ignored."""
+    data = validate_annotation(data)
+    masks = _polygon_masks(data)
     tree = masks["tree"] | masks["root"]
     labeled = tree | masks["ground"] | masks["background"]
     ignore = ~labeled | masks["ignore"]
@@ -203,6 +268,36 @@ def latest_annotation_draft(project_path, image_id):
     annotation_image_bytes(project, image_id)
     files = sorted(_case_directory(project_path, image_id).glob("draft-*.json"))
     return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+
+
+def inspect_annotation_project(project_path):
+    """Audit saved drafts only; preserve history and never certify human review."""
+    project = load_annotation_project(project_path)
+    cases = []
+    for case in project["cases"]:
+        draft = latest_annotation_draft(project_path, case["image_id"])
+        row = {
+            "image_id": case["image_id"],
+            "source_sha256": case["sha256"],
+            "saved": draft is not None,
+        }
+        if draft is not None:
+            row["drawing"] = inspect_annotation(draft)
+            row["draft_content_sha256"] = sha256(
+                json.dumps(validate_annotation(draft), sort_keys=True, allow_nan=False).encode()
+            ).hexdigest()
+        cases.append(row)
+    return {
+        "status": "DRAWING_CHECK_ONLY",
+        "quality_gate": "NOT_ASSESSED",
+        "selection": project["selection"],
+        "project_sha256": sha256(Path(project_path).read_bytes()).hexdigest(),
+        "saved_images": sum(row["saved"] for row in cases),
+        "drafts_passing_export_checks": sum(
+            row.get("drawing", {}).get("export_ready", False) for row in cases
+        ),
+        "cases": cases,
+    }
 
 
 def export_annotation_reference(project_path, image_id, data):

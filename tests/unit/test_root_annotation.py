@@ -18,6 +18,8 @@ from tree_cbir.segmentation.root_annotation import (
     annotation_image_bytes,
     create_annotation_project,
     export_annotation_reference,
+    inspect_annotation,
+    inspect_annotation_project,
     latest_annotation_draft,
     load_annotation_project,
     reference_masks,
@@ -124,6 +126,42 @@ def test_overlaps_and_unreviewed_exports_are_blocked(project):
     assert not list(path.parent.glob("case-*/reference-*"))
 
 
+def test_drawing_check_locates_conflicts_without_changing_manual_geometry():
+    data = manual_fixture()
+    data["polygons"]["ground"] = [rectangle(9, 9, 12, 12)]
+    original = json.dumps(data, sort_keys=True)
+    checked = inspect_annotation(data)
+    assert not checked["export_ready"] and "overlap" in checked["geometry_error"]
+    assert checked["conflicts"] == [
+        {
+            "layers": ["tree", "ground"],
+            "pixels": 4,
+            "box": [10, 10, 12, 12],
+            "components": 1,
+            "boxes": [[10, 10, 12, 12]],
+        }
+    ]
+    assert json.dumps(data, sort_keys=True) == original
+    # Only the annotator's explicit uncertainty region removes conflicting support.
+    data["polygons"]["ignore"] = [rectangle(10, 10, 11, 11)]
+    data["metadata"]["visibility"] = "unknown"
+    checked = inspect_annotation(data)
+    assert not checked["conflicts"] and checked["export_ready"]
+    assert data["polygons"]["root"]  # Checking never deletes any source polygon.
+
+
+def test_drawing_check_reports_missing_review_and_root_roi_independently():
+    data = manual_fixture()
+    data["polygons"]["root_review_roi"] = []
+    data["metadata"].update(author="", reviewer="", date="wrong", reviewed=False)
+    checked = inspect_annotation(data)
+    assert checked["missing_fields"] == ["author", "reviewer"]
+    assert checked["missing_declarations"] == ["reviewed"]
+    assert not checked["valid_date"] and not checked["export_ready"]
+    assert "ROI" in checked["geometry_error"]
+    assert not checked["without_positive_regions"]
+
+
 def test_annotation_history_and_reference_export_never_freeze_or_replace_source(project):
     path, repo, source = project
     data = manual_fixture()
@@ -136,6 +174,9 @@ def test_annotation_history_and_reference_export_never_freeze_or_replace_source(
         latest_annotation_draft(path, "fixture.jpg")["metadata"]["notes"]
         == data["metadata"]["notes"]
     )
+    checked = inspect_annotation_project(path)
+    assert checked["saved_images"] == 1 and checked["drafts_passing_export_checks"] == 1
+    assert checked["quality_gate"] == "NOT_ASSESSED" and first.read_bytes() == original
     exported = export_annotation_reference(path, "fixture.jpg", data)
     reference = json.loads(exported.read_text(encoding="utf-8"))
     assert reference["status"] == "reference_draft_not_frozen" and reference["approval_ref"] is None
@@ -189,6 +230,14 @@ def test_annotation_http_serves_only_originals_and_explicit_manual_actions(proje
             assert "canvas" in html and "prediction" not in html
         data = json.dumps({"image_id": "fixture.jpg", "annotation": manual_fixture()}).encode()
         headers = {"Content-Type": "application/json"}
+        before = sorted(path.parent.rglob("*"))
+        with urlopen(Request(base + "/api/check", data, headers), timeout=5) as response:
+            checked = json.load(response)
+            assert checked["export_ready"] and checked["conflicts"] == []
+        assert sorted(path.parent.rglob("*")) == before  # Checking does not save/export.
+        invalid = json.dumps({"image_id": "outside.jpg", "annotation": manual_fixture()}).encode()
+        with pytest.raises(HTTPError):
+            urlopen(Request(base + "/api/check", invalid, headers), timeout=5)
         with urlopen(Request(base + "/api/save", data, headers), timeout=5) as response:
             assert json.load(response)["status"] == "draft_not_frozen"
         with pytest.raises(HTTPError) as error:

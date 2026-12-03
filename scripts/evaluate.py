@@ -20,6 +20,8 @@ from tree_cbir.segmentation.root_annotation import (
     annotation_image_bytes,
     create_annotation_project,
     export_annotation_reference,
+    inspect_annotation,
+    inspect_annotation_project,
     latest_annotation_draft,
     load_annotation_project,
     save_annotation_draft,
@@ -664,7 +666,9 @@ Tôi tự đánh dấu từ ảnh gốc, không chép kết quả máy khoanh.</
 <label><input id="reviewed" type="checkbox">
 Người kiểm tra đã xem lại các vùng được vẽ.</label></fieldset>
 <button id="save" class="primary">Lưu để làm tiếp</button>
+<button id="check">Kiểm tra bản vẽ</button>
 <button id="export">Lưu bản đã kiểm tra</button>
+<div id="check-result" class="note" aria-live="polite"></div>
 <p class="note">Bạn có thể lưu để làm tiếp bất cứ lúc nào.
 Các vùng đã vẽ sẽ dùng làm đáp án để kiểm tra chương trình.</p>
 <details><summary>Nơi lưu trên máy</summary><code id="saved-path"></code></details>
@@ -687,7 +691,7 @@ root_review_roi:'Khoanh một vùng quanh chân cây mà bạn đã nhìn kỹ. 
 };
 const fields=['visibility','author','reviewer','date','version','notes',
 'inspected_root_region','independent','reviewed'];
-let shapes={},points=[],currentId=null,image=new Image();
+let shapes={},points=[],currentId=null,image=new Image(),drawingCheck=null;
 let activeLayer=$('layer').value;
 function status(message,bad=false){
   $('status').textContent=message;
@@ -721,12 +725,62 @@ function paint(){
       ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
     }
   }
+  if(drawingCheck){
+    ctx.save();ctx.strokeStyle='#b000b5';ctx.fillStyle='#b000b5';ctx.lineWidth=3;
+    ctx.setLineDash([7,4]);ctx.font='bold 18px system-ui';
+    drawingCheck.conflicts.forEach((item,i)=>{
+      for(const [x0,y0,x1,y1]of item.boxes){
+        const x=Math.max(0,x0-4),y=Math.max(0,y0-4);
+        ctx.strokeRect(x,y,Math.max(10,x1-x0+8),Math.max(10,y1-y0+8));
+        ctx.fillText(String(i+1),x+4,y+20);
+      }
+    });ctx.restore();
+  }
   $('counts').textContent=layers.map(k=>labels[k]+': '+(shapes[k]||[]).length+' vùng').join(' · ');
   $('layer-help').textContent=help[activeLayer];
 }
 function metadata(){
   return Object.fromEntries(fields.map(k=>
     [k,$(k).type==='checkbox'?$(k).checked:$(k).value]));
+}
+function clearCheck(){drawingCheck=null;$('check-result').replaceChildren();}
+async function checkDrawing(){
+  if(points.length)throw Error('Hãy nhấn Vẽ xong vùng này trước khi kiểm tra.');
+  const body={image_id:currentId,annotation:{metadata:metadata(),polygons:shapes}};
+  const snapshot=JSON.stringify(body);
+  const checked=await request('/api/check',body);
+  if(snapshot!==JSON.stringify({image_id:currentId,annotation:{metadata:metadata(),polygons:shapes}})){
+    throw Error('Bản vẽ đã thay đổi. Hãy bấm Kiểm tra bản vẽ lần nữa.');
+  }
+  drawingCheck=checked;
+  const messages=[];
+  if(checked.geometry_error)messages.push(checked.geometry_error);
+  checked.conflicts.forEach((item,i)=>messages.push(
+    'Khung tím '+(i+1)+': '+item.layers.map(k=>labels[k]).join(' và ')+' đang chồng nhau.'));
+  if(checked.conflicts.some(item=>item.components>item.boxes.length))messages.push(
+    'Có nhiều chỗ chồng nhau. Khung tím hiển thị tối đa 50 chỗ lớn nhất cho mỗi cặp vùng.');
+  const names={author:'tên bạn',reviewer:'tên người xem lại',date:'ngày thực hiện',
+    version:'phiên bản lưu'};
+  if(checked.missing_fields.length)messages.push(
+    'Còn thiếu: '+checked.missing_fields.map(k=>names[k]).join(', ')+'.');
+  if(!checked.valid_date&&!checked.missing_fields.includes('date'))
+    messages.push('Ngày thực hiện chưa đúng.');
+  if(checked.missing_declarations.includes('independent'))
+    messages.push('Chưa xác nhận bạn tự khoanh từ ảnh gốc.');
+  if(checked.missing_declarations.includes('reviewed'))
+    messages.push('Chưa xác nhận đã có người xem lại.');
+  checked.without_positive_regions.forEach(k=>messages.push(
+    'Chưa có vùng '+labels[k].toLowerCase()+' làm mẫu.'));
+  if(checked.conflicts.length)messages.push(
+    'Chỉ dùng vùng xám cho chỗ thật sự khó phân biệt; phần rõ ràng cần khoanh lại.');
+  $('check-result').replaceChildren();
+  for(const message of messages){
+    const p=document.createElement('p');p.textContent=message;$('check-result').append(p);
+  }
+  status(checked.export_ready?
+    'Đủ thông tin để lưu bản đã kiểm tra. Đây chưa phải kết quả chấm chương trình.':
+    'Còn việc cần hoàn tất trước khi lưu bản đã kiểm tra. Bạn vẫn có thể Lưu để làm tiếp.');
+  paint();return checked;
 }
 async function persist(exported=false){
   if(points.length)throw Error('Nhấn Vẽ xong vùng này hoặc xóa các điểm đang vẽ trước khi lưu.');
@@ -737,7 +791,7 @@ async function persist(exported=false){
   return value;
 }
 async function load(id){
-  currentId=id;shapes=Object.fromEntries(layers.map(k=>[k,[]]));points=[];
+  clearCheck();currentId=id;shapes=Object.fromEntries(layers.map(k=>[k,[]]));points=[];
   fields.forEach(k=>{
     if($(k).type==='checkbox')$(k).checked=false;
     else $(k).value=k==='visibility'?'unknown':k==='version'?'manual-v1':k==='date'?
@@ -760,6 +814,7 @@ async function load(id){
 }
 canvas.onclick=e=>{
   if(!currentId)return;
+  clearCheck();
   const box=canvas.getBoundingClientRect();
   points.push([
     Math.max(0,Math.min(767,Math.round((e.clientX-box.left)*768/box.width))),
@@ -768,10 +823,10 @@ canvas.onclick=e=>{
 };
 $('close').onclick=()=>{
   if(points.length<3){status('Cần ít nhất 3 điểm.',true);return;}
-  (shapes[activeLayer]??=[]).push(points);points=[];paint();
+  clearCheck();(shapes[activeLayer]??=[]).push(points);points=[];paint();
 };
-$('undo').onclick=()=>{points.pop();paint();};
-$('remove').onclick=()=>{(shapes[activeLayer]||[]).pop();paint();};
+$('undo').onclick=()=>{clearCheck();points.pop();paint();};
+$('remove').onclick=()=>{clearCheck();(shapes[activeLayer]||[]).pop();paint();};
 $('layer').onchange=()=>{
   if(points.length){
     $('layer').value=activeLayer;
@@ -780,6 +835,8 @@ $('layer').onchange=()=>{
   activeLayer=$('layer').value;paint();
 };
 $('save').onclick=()=>persist().catch(e=>status(e.message,true));
+$('check').onclick=()=>checkDrawing().catch(e=>status(e.message,true));
+for(const k of fields)$(k).addEventListener('input',()=>{clearCheck();paint();});
 $('export').onclick=()=>persist(true).catch(e=>status(e.message,true));
 $('image').onchange=async()=>{
   const next=$('image').value;
@@ -802,7 +859,7 @@ def annotation_server(project_path, port=8766):
     load_annotation_project(project_path)
 
     class Handler(BaseHTTPRequestHandler):
-        def _error(self, error):
+        def _message(self, error):
             messages = {
                 "no independently labeled pixels are available": (
                     "Chưa có vùng nào được đánh dấu."
@@ -838,15 +895,12 @@ def annotation_server(project_path, port=8766):
                     "Hãy khoanh khu vực quanh gốc rộng hơn để chứa đủ phần rễ đó."
                 ),
             }
-            self._send(
-                400,
-                {
-                    "error": messages.get(
-                        str(error),
-                        str(error) if isinstance(error, ValueError) else type(error).__name__,
-                    )
-                },
+            return messages.get(
+                str(error), str(error) if isinstance(error, ValueError) else type(error).__name__
             )
+
+        def _error(self, error):
+            self._send(400, {"error": self._message(error)})
 
         def _send(self, status, value, content_type="application/json; charset=utf-8"):
             data = (
@@ -898,6 +952,17 @@ def annotation_server(project_path, port=8766):
                 ):
                     raise ValueError("invalid annotation request size or content type")
                 payload = json.loads(self.rfile.read(length))
+                if self.path == "/api/check":
+                    annotation_image_bytes(
+                        load_annotation_project(project_path), payload["image_id"]
+                    )
+                    report = inspect_annotation(payload["annotation"])
+                    if report["geometry_error"]:
+                        report["geometry_error"] = self._message(
+                            ValueError(report["geometry_error"])
+                        )
+                    self._send(200, report)
+                    return
                 if self.path == "/api/save":
                     path = save_annotation_draft(
                         project_path, payload["image_id"], payload["annotation"]
@@ -1036,6 +1101,7 @@ def main():
     modes.add_argument("--protocol", type=Path, help="Frozen real retrieval protocol")
     modes.add_argument("--init-annotations", type=Path, metavar="NEW_DIRECTORY")
     modes.add_argument("--serve-annotations", type=Path, metavar="PROJECT_JSON")
+    modes.add_argument("--check-annotations", type=Path, metavar="PROJECT_JSON")
     modes.add_argument("--prepare-mask-protocol", type=Path, metavar="PROJECT_JSON")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--annotation-images", nargs="+", help="Explicit development image IDs")
@@ -1065,7 +1131,9 @@ def main():
             )
             server.serve_forever()
         return
-    if args.prepare_mask_protocol:
+    if args.check_annotations:
+        report = inspect_annotation_project(args.check_annotations)
+    elif args.prepare_mask_protocol:
         if not all((args.prediction_run, args.prediction_checkpoint, args.mask_protocol_directory)):
             parser.error(
                 "mask protocols require prediction run, checkpoint and new output directory"
