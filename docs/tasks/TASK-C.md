@@ -1,6 +1,7 @@
 # TASK-C — Roots, Context and Retrieval Application
 
 - **Claim status** · UNASSIGNED
+- **Workspace continuation** · The workspace user identified TASK-C as their package and requested resumption plus the merged `develop` baseline on 2026-12-03. The shared named-claim record remains unsynchronized; see [progress](progress/TASK-C.md).
 - **Phases** · P06, P07, P10, P11 and P12 retrieval quality, ranking, UI and demonstration evidence
 - **Features** · X20–X25 (roots), X26–X37 (ground/background). Ranking consumes the complete vector.
 - **Academic objectives** · Accountable for R04, R04B and R05. Supports R01, R02, R03, R04A and R04C with component validation, information-value experiments and the query trace. [Requirement allocation](../team_preparation/task_allocation_matrix.md)
@@ -17,7 +18,7 @@ For Stage I, sync the reviewed baseline using the [team workflow](../team_workfl
 
 Deliver root and context observations with reliable exclusion and per-feature validity. Implement exact eligible Top-5, a query service, and a focused Streamlit demonstration that exposes the actual calculations and limitations. Use synthetic observations and a fixture-only gallery in Stage I, then run real integration, evaluation and demo using the accepted extractor and populated DB.
 
-Root/context segmentation and feature files, `similarity.py`, `services/retrieval.py` and `scripts/evaluate.py` are placeholders. `app.py` is a scaffold. The existing component assembler already invalidates X22 without a positive measured trunk width and flags or rejects certain context contamination. The pgvector P01 smoke test proves DDL/operators on temporary synthetic data. Production pair eligibility, weighted distances and exact search are still open. The audit records no accepted root/context or retrieval implementation. [Audit](../team_preparation/repository_audit.md)
+At the published starting foundation, root/context segmentation and feature files, `similarity.py`, `services/retrieval.py` and `scripts/evaluate.py` were placeholders and `app.py` was a scaffold. C now has the fixture implementations and M1-compatible callbacks recorded in [progress](progress/TASK-C.md); real-image and production acceptance remain open. The component assembler invalidates X22 without positive measured trunk width and flags or rejects context contamination. The pgvector P01 smoke test proves DDL/operators on temporary synthetic data only. The [audit](../team_preparation/repository_audit.md) describes the historical starting point.
 
 Reuse `synthetic_tree_factory`, component contracts, canonical preprocessing, geometry/color/morphology/edge utilities and existing overlay functions. Known risks include uncertain trunk bases, root–ground confusion, leaf or branch pixels leaking into context, and context similarity overwhelming morphology. Previous AUTO/V2 trunk limits justify conservative fallback. Context-only pairs and unsupported missing-group scores must not become favorable matches. A healthy database provides no evidence of rank correctness or relevance.
 
@@ -35,12 +36,21 @@ Use root base/width reliability from `TrunkGeometry` with classical connected st
 
 ## Stage I — Independent development
 
-- [ ] **TC-01** Implement root observation and X20–X25 using known masks and optional mock trunk geometry. Exercise `synthetic_tree_factory` complete, missing, uncertain base and unreliable width, exposed roots, and an explicit confirmed-absence fixture. Test root skeleton, thickness, base-connected branches and X22 invalidity. Estimated search ROI must retain its quality and may not imply a successful root detection.
-- [ ] **TC-02** Implement context observation and X26–X37 with complete and incomplete exclusions. Verify `incomplete_tree=True`, known roots excluded from ground and background, valid empty versus unavailable component, detector clipping and disjointness. Publish optional inputs, diagnostics, unit and fixture results for **M1**.
-- [ ] **TC-03** Implement exact eligible ranking over deterministic fixture records and an in-memory gallery/read double. Cover missing/no-overlap groups, constants, metric bounds, weight validation, ties by stable image ID, insufficient candidates, wrong profile/fit, and an independent hand-computed ranking oracle. Search the complete eligible gallery or prove equivalent exact results.
-- [ ] **TC-04** Implement query service, UI trace and evaluation runner against explicit synthetic records and a labeled fixture-only mode. Include query upload, Top-5, masks, values, validity, distances, weights, coverage and failure states. Label fixture mode prominently and isolate it from production mode and report claims. Production should surface an unavailable dependency if the gallery or extractor is missing. A deterministic relevance fixture can test metric arithmetic without claiming real performance.
+- [x] **TC-01** Implement root observation and X20–X25 using known masks and optional mock trunk geometry. Exercise `synthetic_tree_factory` complete, missing, uncertain base and unreliable width, exposed roots, and an explicit confirmed-absence fixture. Test root skeleton, thickness, base-connected branches and X22 invalidity. Estimated search ROI must retain its quality and may not imply a successful root detection.
+- [x] **TC-02** Implement context observation and X26–X37 with complete and incomplete exclusions. Verify `incomplete_tree=True`, known roots excluded from ground and background, valid empty versus unavailable component, detector clipping and disjointness. Publish optional inputs, diagnostics, unit and fixture results for **M1**.
+- [x] **TC-03** Implement exact eligible ranking over deterministic fixture records and an in-memory gallery/read double. Cover missing/no-overlap groups, constants, metric bounds, weight validation, ties by stable image ID, insufficient candidates, wrong profile/fit, and an independent hand-computed ranking oracle. Search the complete eligible gallery or prove equivalent exact results.
+- [x] **TC-04** Implement query service, UI trace and evaluation runner against explicit synthetic records and a labeled fixture-only mode. Include query upload, Top-5, masks, values, validity, distances, weights, coverage and failure states. Label fixture mode prominently and isolate it from production mode and report claims. Production should surface an unavailable dependency if the gallery or extractor is missing. A deterministic relevance fixture can test metric arithmetic without claiming real performance.
 
 ## Stage II — Integration
+
+2026-12-03 checkpoint: C's versioned fixture callbacks now consume A's merged
+`ComponentInputs`/`ComponentRegistration` interface. Regional context exclusions,
+the pinned-extractor query adapter, exact scalar ranking oracle, downloadable
+JSON trace and evaluation/fixed-comparison runner have synthetic integration
+evidence. See the [M1 handoff](../logs/TASK-C.md#2026-12-03--develop-sync-and-c-m1-consumer-handoff).
+TC-05–TC-07 remain unchecked: no real-quality or production-gallery acceptance
+follows from those fixtures, and the supplied 449-file local collection does not
+match the accepted P02 manifest.
 
 - [ ] **TC-05** Wire accepted trunk and canopy/branch metadata into roots/context with A. Verify the intended fallback on actual images, freeze/compare component candidates on development data, and publish root/context quality and limitations to **M2**. Keep the canonical root exclusion and isolate context failure.
 - [ ] **TC-06** Replace query and gallery doubles with the M2 extractor and B's M3 database/normalization. Check gallery and fit compatibility, complete eligible search, same preprocessing, exact oracle results, and real trace reproducibility. Record the ranking profile after owner sign-off and keep fixtures from production output.

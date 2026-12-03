@@ -1,0 +1,521 @@
+# TASK-C execution log
+
+## 2026-12-02 — Local setup and Stage I starting point
+
+- Scope: prepare the checkout and environment requested by the workspace user,
+  who identified TASK-C as their package. No feature implementation or real-image
+  acceptance is claimed in this setup entry.
+- Workspace: `E:/Projects/HCSDLDPT`.
+- Remote: `https://github.com/phanmanhcuongdev/tree-cbir.git`.
+- Base: remote `develop`, `2a330fbfa54a05f4e49086652c3b51e17f535589`.
+- Local branch: `feature/root-context`, created from `develop` with no initial edits.
+- The shared task index still records `UNASSIGNED`; this entry does not invent a
+  named assignee or a project-owner approval record.
+- Read `AGENTS.md`, the quickstart, TASK-C/progress, requirements, architecture,
+  feature specification, module contract, testing/acceptance, ownership/workflow,
+  decision register, and the repository's five manual skills. Inspected the root
+  placeholders and `synthetic_tree_factory` before planning TC-01.
+
+### Environment and reproduction
+
+The shell initially had no Git executable on PATH and no project-compatible
+Python. Installed CPython 3.14.3 using the existing `uv` executable. Downloaded
+official MinGit 2.56.1.windows.2 to a user-local tools directory and verified the
+archive against the release asset's SHA-256 digest. No Git identity was configured.
+
+MinGit executable for this machine:
+`C:/Users/phant/AppData/Local/CodexTools/tree-cbir/MinGit-2.56.1.2-64-bit/cmd/git.exe`.
+It can be invoked by absolute path; it was not added to the persistent user PATH.
+
+Commands executed from the workspace (Git commands use the executable above):
+
+```powershell
+git clone --branch develop https://github.com/phanmanhcuongdev/tree-cbir.git .
+git status --short --branch
+git log -1 --oneline develop
+git switch -c feature/root-context develop
+& 'C:/Users/phant/.local/bin/uv.exe' python install 3.14.3
+& 'C:/Users/phant/.local/bin/uv.exe' venv --seed --python 3.14.3 .venv
+./.venv/Scripts/python.exe --version
+./.venv/Scripts/python.exe -m pip install --only-binary=:all: -r requirements-dev.txt -c constraints-win-py314.txt setuptools==84.2.1
+```
+
+Dependency installation completed successfully with the repository's Windows
+constraints. Installed `tree-cbir==0.1.0` in editable mode without dependency
+resolution or build isolation. Verification commands:
+
+```powershell
+./.venv/Scripts/python.exe -m pip install --no-deps --no-build-isolation -e .
+./.venv/Scripts/python.exe -m pip check
+./.venv/Scripts/python.exe -m pytest -v tests/unit/test_component_contracts.py
+git diff --check
+```
+
+| Check | Outcome | Timing |
+| --- | --- | --- |
+| Pinned dependencies and editable installation | PASS, exit 0 | Not instrumented |
+| `pip check` | PASS, exit 0; no broken requirements | 1.884 s wall time |
+| T2 component contracts | PASS, exit 0; 14 passed, 0 failed, 0 skipped | Pytest 0.52 s; subprocess wall time 2.739 s |
+
+Local evidence is in `outputs/evaluation/task_c_setup_2026-12-02/`:
+`pip_check.log`, `component_contracts.log` and `results.json`. This directory is
+ignored by Git. A checksum manifest records these files and a recovery checkpoint.
+The checkpoint contains the scoped tracked-file patch plus the new execution log
+at its repository-relative path. Base SHA is the `develop` SHA recorded above.
+No commit was made because this machine has no configured Git author identity;
+no identity was inferred or set. No remote branch or PR was published.
+
+Only `docs/tasks/progress/TASK-C.md` and this task log change in the checkout.
+Setup/T2 are PASS; TC-01–TC-07 and all Task C feature/quality/integration acceptance
+criteria remain unverified. The existing 14 tests establish the shared contract
+baseline, not an implemented root/context or retrieval algorithm.
+
+### Next implementation step
+
+Start TC-01 in `src/tree_cbir/segmentation/root.py`,
+`src/tree_cbir/features/root.py`, task-local `root_*.py` helpers as needed, and
+`tests/unit/test_root_*.py`. Keep all TC-01–TC-07 checklist items incomplete until
+their matching evidence exists.
+
+1. Define a root observation/measurement boundary that reuses the existing
+   `ComponentSegmentation[RootGeometry]` and optional trunk observation.
+2. Test X20–X25 against independent expected values on known masks, including
+   width support, skeleton length and base-connected root departures.
+3. Cover complete/missing trunk, uncertain base, unreliable or zero width,
+   confirmed absence and uncertain empty masks. An estimated ROI alone must not
+   produce a reliable detection; X22 requires positive measured trunk width.
+4. Version experimental configuration and carry A12–A14/A20 calibration and
+   interpretation decisions forward. Do not promote fixture assumptions to a
+   production profile.
+
+Stage I uses synthetic data only and needs neither PostgreSQL nor the 507-image
+corpus. Later real-data validation depends on accepted A/B components, M2 extractor,
+M3 gallery/fit and frozen references. No real-image quality, ranking or UI result
+has been measured in this setup step. Algorithm-improvement rounds used: 0.
+
+## 2026-12-02 — Implementation roadmap
+
+Planning only: this roadmap completes no TC-* item and changes no production
+profile. Use the package checklist and progress record as the completion index.
+
+### Development approach
+
+First validate numerical features on known observations, then validate image
+segmentation, then integrate retrieval. Reuse canonical preprocessing, shared
+result types and utilities. Keep segmentation, measurement, semantic labels,
+ranking, orchestration and presentation separate. Introduce component-local typed
+configuration and reproducible versions rather than unexplained thresholds.
+
+Start with a classical-CV baseline. An explicitly versioned supervised alternative
+trained only on authorized group-owned data is an option if development evidence
+justifies it. It is not a prerequisite. Use no pretrained vision model, external
+AI inference, learned replacement embedding or filename-specific production rule.
+At most three meaningful additional algorithm-improvement rounds are available
+by default across this package; feature-math tests are not segmentation tuning.
+
+### Stage I — Independent, fixture-based delivery
+
+| Order | Work and proposed method | Reviewable output and completion evidence |
+| --- | --- | --- |
+| TC-01a | Define the root observation boundary using shared RootGeometry and optional trunk geometry. Calculate X20/X21 on masks; X22 on eligible thickness samples and measured trunk width; X23 on a configured skeleton graph; X24 on supported base-connected departures; X25 on the full-image edge map restricted to the root mask. | Root feature implementation and independent, hand-computed tests for all six positions, float64/bool contract, finite storage values and per-feature reasons. This is a checkpoint within TC-01, not completion of real-image segmentation. |
+| TC-01b | Complete root observation handling: trusted vs estimated ROI, positive observation vs confirmed absence vs uncertainty, missing/uncertain base and width, skeleton support and boundary/junction exclusions. Count exterior skeleton components connected to the base anchor, excluding unrelated fragments. | Complete TC-01 fixture evidence, including uncertain/missing trunk, unreliable/zero width, isolated fragments, branching/rejoining paths and empty observations. X22 must remain invalid without a positive measured canonical trunk width. |
+| TC-02 | Form the known tree/root union. Build disjoint ground and background masks with explicit exclusion and lower-ROI provenance. Calculate color fractions, population grayscale variance, edge fraction and unique in-mask line length per area. Detect edges/lines before region masking. | Context source and tests for X26–X37, cutoff boundaries, clipping/duplicate lines, incomplete exclusions, and mask disjointness. Supply M1 root/context interfaces, versions and diagnostics to A/B. |
+| TC-03 | Implement a pure ranking layer over a deterministic in-memory gallery. Use the A22/A23 bounded shared-valid distance proposal as an explicit candidate profile. Search all eligible records and sort deterministically by score and stable image ID. | Independent hand-calculated score/rank oracle; full/partial/no overlap, constant/unavailable dimensions, wrong versions, malformed weights, context-only overlap, ties and 0–4 eligible results. No DB or real relevance claim. |
+| TC-04 | Implement the query service with supplied extractor and gallery/fit readers. Build one Streamlit query workflow and an evaluation runner. Keep labeled synthetic fixtures isolated from production dependencies. | Fixture upload/workflow, results and calculation trace; tests for input errors, missing production dependency, insufficient evidence and fixture labeling. Metric arithmetic tested against explicit fixture relevance labels. |
+
+Do not modify A's extractor/shared contracts or B's normalization/SQL to work
+around a missing dependency. Use task-local adapters/read doubles within the
+existing boundary and request incompatible interface changes from the owner.
+
+### Ranking candidate and trace
+
+For each group use the frozen active dimensions, excluding fit-unavailable and
+constant dimensions. Calculate measured differences on shared valid positions,
+and retain the fixed group denominator. The reference candidate is:
+
+```text
+D_g = (sum of shared absolute normalized differences + missing active count)
+      / active dimension count
+D_total = sum_g(weight_g * D_g)
+similarity = 1 - D_total
+```
+
+Validate query coverage, pair coverage and morphology overlap before ranking.
+Never redistribute weights per image when evidence is missing. A missing
+coordinate must not improve the score or eligibility. A group with no active
+dimensions has zero weight in the predefined index profile. Record shared counts,
+measured and effective distances, weights, contributions and eligibility reasons.
+Final production metric/weights/coverage remain pending A22/A23 decisions; numeric
+fixtures use explicit assumptions and are not production sign-off.
+
+### Stage II — Actual images and integration
+
+| Order | Dependency and action | Completion evidence |
+| --- | --- | --- |
+| TC-05 | Consume A's accepted trunk base/width/mask and B's accepted canopy/branch observations. Start a classical root-candidate baseline in the trunk-base ROI using component-local appearance/edge/morphology/connected-structure logic. Validate lower ROI/context exclusions on development images; preserve uncertainty where support is inadequate. | Freeze selected settings after development comparisons. Report root positive/negative/unknown cases and false positives; separate ground/background pixel quality and contamination; publish component profiles and limitations for M2. Do not claim full-corpus quality from selected examples. |
+| TC-06 | Receive A's M2 production extractor and B's M3 candidate read API, normalized records, validity and gallery/fit IDs. Replace doubles and retain the same ranking core. | Same canonical preprocessing and compatible versions; exhaustive eligible-rank reference agreement, actual trace, reproducible database integration, explicit production failures, approved final ranking profile. |
+| TC-07 | Freeze query/gallery lists, independent relevance rubric, extraction/fit/ranking profiles and evaluation settings before held-out runs. Compare full-vector retrieval with declared ablations and weight variants. | Precision@5; Recall@5 only with known relevant totals; completion/coverage, failures and latency with denominators. M4 real unseen-image Top-5 demo plus a separate degraded case, screenshots/trace and reproduction instructions for A's combined report. |
+
+References and labels for real segmentation/retrieval must have independent,
+authorized provenance. Holdout results cannot be used to retune the same method
+and then presented as an untouched test. Exact rank correctness and human-judged
+relevance are separate outcomes. Quality targets and sufficient reference-case
+coverage remain subject to A24; missing judgments cannot establish relevance.
+
+### Coordination and delivery
+
+- A supplies trunk observation semantics, shared extraction registration and the
+  M2 extractor/profile. Request changes to A-owned files through A.
+- B supplies the selected canopy ROI and foliage/branch masks, normalization fit,
+  exact candidate reads and the M3 gallery/bootstrap. C consumes these interfaces
+  and owns ranking; SQL and Min-Max fitting remain B's responsibility.
+- Project-owner decisions needed for production include root departure semantics,
+  context/color and exclusion choices as applicable, ranking weights/coverage and
+  quality/relevance acceptance. Continue explicit fixture work while those
+  production choices remain open.
+- Keep the single query UI focused on upload, query inspection, eligible results
+  and the reconstructable calculation trace. Extra pages are outside the initial
+  delivery plan.
+- After each meaningful checkpoint run the relevant focused tests, update the
+  task checklist/progress/log and preserve a recoverable code checkpoint.
+  Shared synthetic contracts remain a cross-cutting check. Run real integration
+  only when its prerequisites are available.
+- Prepare separate reviewable changes for root/context, retrieval and UI/evaluation
+  against develop, as required by TASK-C. Do not publish fixture quality as actual
+  performance or mark later gates complete before their evidence exists.
+
+Immediate work unit: TC-01a root measurement contract and X20–X25 mathematical
+tests. No new test run is needed for this documentation-only roadmap.
+
+## TC-01 fixture checkpoint
+
+Implemented observe_roots in segmentation/root.py and measure_root_features in
+features/root.py. The caller supplies the observed mask, its state and the
+full-image edge map. The adapter computes the box and skeleton on the canonical
+grid. The measurement profile root-math-v1 records its explicit experimental
+anchor radius and minimum exterior component length. A14 calibration remains open.
+Border contact conservatively invalidates extent, thickness, length and departure
+count. Unknown observations return six invalid flags.
+
+The independent fixture tests in tests/unit/test_root_features.py cover the six
+values on a strip, exact area and edge counts, diagonals, a detached fragment,
+a rejoining loop, clipping, missing and unreliable trunk inputs, a singleton and
+confirmed versus uncertain empty masks. Run from the repository root with:
+
+    ./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_features.py tests/unit/test_component_contracts.py --junitxml=outputs/evaluation/task_c_tc01/tests.xml
+
+Exit 0, 28 passed in 2.03 s (14 root, 14 shared). Ruff check passed on the two
+source files and new test file. Fixture evidence only. Real root detection from
+RGB, annotation comparisons and selection/calibration on development images
+belong to TC-05. Algorithm improvement rounds used on actual images: 0.
+Next fixture task is TC-02. Local recovery files and hashes are in
+outputs/evaluation/task_c_tc01/checkpoint/ against the base listed above.
+
+## Stage I implementation and fixture handoff, TC-02 to TC-04
+
+TC-02 exposes observe_context(lower_roi, components, version, roi_source, roi_reliable)
+and measure_context_features(rgb, observation, config). Pass trunk, canopy, branch
+and root observations keyed by FeatureGroup. The result includes canonical masks,
+source, unresolved exclusions and numeric validity reasons. Missing observations
+invalidate the context measurements. Empty trustworthy regions invalidate just the
+six dimensions using that region. HSV predicates and detector parameters belong to
+a versioned profile. The tests pin color endpoints, variance, edge fractions,
+duplicate/reversed lines and clipping across exclusions.
+
+TC-03 implements exhaustive ranking in similarity.py. rank consumes compatible
+normalized records and an explicit fit/profile, applies the proposed missing cost
+and returns eligible count, ordered matches, per-group contributions and rejected
+candidate reasons. The fixture requires shared positive-weight trunk or canopy
+evidence. Tests cover independent arithmetic, missingness, coverage, ties,
+incompatible profiles, duplicate IDs, constant dimensions and invalid weights.
+
+TC-04 wires preprocessing, extraction and ranking through services/retrieval.py,
+the local Streamlit app and scripts/evaluate.py. The synthetic palette adapter
+measures X4 and X9 and invokes the root/context measurement code for X20-X37.
+Gallery fit and scoring profiles are fixture-fit-v2 and fixture-a22-v1. Fixture
+thresholds and weights are experimental. Upload the provided PNG, inspect the
+query masks, raw values, scoring dimensions and the group trace, and repeat
+with the three-record option. Production mode reports the missing M2/M3 inputs.
+
+Run from the checkout using the local venv:
+
+    ./.venv/Scripts/python.exe -m streamlit run app.py
+    ./.venv/Scripts/python.exe scripts/evaluate.py --fixture
+    ./.venv/Scripts/python.exe -m pytest -q tests/unit/test_context_features.py tests/unit/test_similarity.py tests/unit/test_retrieval.py tests/unit/test_demo_ui.py tests/unit/test_component_contracts.py tests/unit/test_root_features.py --junitxml=outputs/evaluation/task_c_stage1/tests.xml
+
+44 passed, 0 failed or skipped, 8.13 s, exit 0. Focused Ruff check passed.
+Fixture evaluation for size 25 returned tree-28, tree-22, tree-16, tree-34,
+tree-40 from seven eligible records. Two gallery records satisfied the
+predefined size-based relevance rule. The local evidence directory contains
+tests.xml, fixture_metrics.json and checkpoint/ with patch and new file copies.
+
+TC-05 needs accepted upstream trunk/canopy/branch observations and authorized real
+images and references. Local standardized data contains only .gitkeep. TC-06 and
+TC-07 require M2, M3 and frozen evaluation profiles/judgments. Remote develop had
+the original base during this run. No new real-image quality results or tuning
+rounds. No remote publication.
+
+## TC-05 experimental root candidate (partial)
+
+Added segmentation/root_candidate.py and tests/unit/test_root_candidate.py. The experimental
+candidate uses measured trunk geometry and basal bark Lab color to select connected pixels
+outside the trunk. Component version includes a configuration fingerprint. Fixture-only
+parameters were 4, 1 and 4 trunk widths (horizontal, above, below) and Lab distance 5.
+Positive candidates remain partial and empty searches uncertain pending real validation.
+The context handoff excludes all candidate pixels and flags unresolved root evidence.
+
+    ./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_candidate.py tests/unit/test_root_features.py tests/unit/test_context_features.py --junitxml=outputs/evaluation/task_c_tc05_candidate/tests.xml
+
+24 passed in 2.12 s including 5 new cases. Focused Ruff passed. No development-image tuning
+round ran. The checkout contains no dataset JPEGs. Remote develop remains at the original
+base with canopy/branch placeholders. Resume with compatible real A/B observations and
+authorized development images with independent root, ground and background references.
+Measure attached soil/grass false positives, root misses and context contamination. No
+real segmentation acceptance or M2 handoff yet.
+
+## 2026-12-03 — Develop sync and C M1 consumer handoff
+
+### Identification and scope
+
+- TASK-C, P06/P07/P10/P11 and evaluation preparation for P12; overall **PARTIAL**.
+  Mathematical/fixture integration is verified. Real-image TC-05–TC-07 remain
+  **BLOCKED**, not complete or LIMITED.
+- The workspace user requested continuation of their Task C and supplied the
+  team message to pull the merged A work. No named claim was invented in A's
+  shared index. The workspace claim note and this task's progress carry that gap.
+- Branch: `feature/root-context`. New base/HEAD:
+  `23a9e3cb4f2375f831e4b803005f5d9de2e4283f`, merged TASK-A Stage I PR #1.
+  Remote: `origin`, `https://github.com/phanmanhcuongdev/tree-cbir.git`.
+- Reviewed the updated AGENTS, workflow, A's M1 handoff, ComponentInputs,
+  registrations/profile identities and dependency guards. Reused the five task
+  skills. No A/B-owned source, schema, shared contract or release file was edited.
+
+### Synchronization and preservation
+
+Git was invoked through the machine-local MinGit executable recorded above.
+Before synchronization, saved the binary tracked diff and eight new task files
+with SHA-256 hashes under
+`outputs/evaluation/task_c_resume_2026-12-03/pre_pull_checkpoint/` at base
+`2a330fbfa54a05f4e49086652c3b51e17f535589`.
+
+```powershell
+git status --short --branch
+git fetch origin
+git log --oneline --decorate -10 origin/develop
+git diff --stat HEAD origin/develop
+git stash push --include-untracked -m 'TASK-C pre-pull 2026-12-03 recovery'
+git merge --ff-only origin/develop
+git stash pop
+git fetch . refs/remotes/origin/develop:refs/heads/develop
+```
+
+Fast-forward and stash restoration succeeded without conflicts. The local
+`develop` ref was also fast-forwarded from the fetched, reviewed remote ref
+without switching away from the working feature branch. All prior Task C
+work was retained. The incoming task checklist guidance and local checked Stage I
+items were both retained. No reset, force push or remote write was used.
+
+### Completed code and interfaces supplied to A/B
+
+1. **TC-05 / M1 preparation**: new
+   `segmentation/root_component.py::make_root_registration(candidate, measurement,
+   canny_low=..., canny_high=...)` consumes `ComponentInputs.trunk`, runs the RGB
+   basal-bark candidate and returns a typed root ComponentResult. Its version pins
+   candidate/math/edge settings and numerical dependencies. Candidate roots stay
+   PARTIAL/UNCERTAIN and do not acquire valid measurements through registration.
+   Missing, unreliable or absent base/width remains an abstention. The callback
+   works with A's actual Hybrid adapter on a synthetic RGB scene; this is API
+   compatibility evidence, not real-image quality.
+2. **TC-02/TC-05 / context M1 preparation**: `observe_context` accepts optional,
+   explicitly sourced independent regional component observations. They must have
+   reliable or confirmed-absent status. All supplied known positives are excluded;
+   ground and background remain disjoint. Regional quality permits supported
+   background measurements while unresolved ground stays invalid (and conversely).
+   `measure_context_features` forwards `independent_exclusions` into feature
+   diagnostics for A's dependency gates. It preserves legacy reliable observations.
+   `context_component.py::make_context_registration(config, select_regions,
+   roi_profile=...)` takes an explicit `ContextRegionInput` ROI provider, snapshots
+   color predicates and pins the policy/settings/dependencies.
+3. **Production boundary**: both new C registrations have FIXTURE kind, explicitly
+   pending real validation and approvals. A's orchestrator rejects them in a
+   production registry. No production M2 registration was enabled. Independent
+   regional observations in tests are synthetic; held-out reference labels must
+   never supply runtime exclusions.
+4. **TC-06 preparation**: `services/retrieval.py::ExtractorQuery` calls A's
+   `extract_features` under a pinned profile. B supplies a callable
+   `normalize(FeatureExtractionResult) -> Record` reusing the frozen gallery fit.
+   The adapter requires `Record.extractor_id == ExtractionProfile.identity` and
+   the expected fit ID; it rejects fixture/production registration mixing and
+   invented valid/inactive coordinates. It performs no SQL or fitting. B must
+   still supply the real normalizer and complete compatible candidate gallery.
+5. **TC-03/TC-04/TC-07 preparation**: an independent scalar oracle checks exhaustive
+   five-group scores/eligibility/order on 80 deterministic synthetic candidates.
+   `build_query_trace` exports raw and normalized 38-position values, validity,
+   mask pixel counts, active dimensions, profile/fit, query coverage, group
+   operands/contributions, rejected IDs and actual matches. The UI offers this
+   JSON download and a distinct insufficient-query message.
+6. **Evaluation runner**: `EvaluationCase` and `evaluate_queries` reuse supplied
+   extraction/gallery/ranking dependencies, materialize candidate iterators once,
+   check unique query IDs and ID/hash separation, retain failure/abstention cases,
+   and report completion, valid/scoring feature counts, median/p95 latency and
+   end-to-end versus successful-only relevance metrics with denominators. Unknown
+   relevance is null; partial judgments do not silently become negatives, and
+   Recall@5 needs a known positive relevant total. Each successful row includes
+   the full numeric trace. Timing includes preprocessing, extraction, supplied
+   normalization, ranking and trace construction; gallery setup/rendering is
+   excluded. Single-run fixture timing is not a production latency benchmark.
+
+The new callback config IDs used for the reproducible test examples are in
+`component_versions.json`: root `experimental-root-component`, revision `1`,
+`74ce731ff273525bb5c76f6c7d705c7e55fc571bc2289639b6952c28578fc428`;
+context `experimental-context-component`, revision `1`,
+`cb524fda0c2df596cfe2c4b4631e540bff7b5e2578bcab39d21542023baad9a8`.
+The context example uses empty color predicates and the fixture ROI policy;
+these IDs are not approved production profiles.
+
+### Validation and reproducibility
+
+All commands use `./.venv/Scripts/python.exe` from the repository root.
+Evidence directory: `outputs/evaluation/task_c_resume_2026-12-03/` (local/ignored).
+
+| Check | Command after interpreter prefix | Observed result / artifact |
+| --- | --- | --- |
+| Post-pull baseline | `-m pytest -q tests/unit/test_component_contracts.py tests/unit/test_extractor.py tests/unit/test_root_features.py tests/unit/test_root_candidate.py tests/unit/test_context_features.py tests/unit/test_similarity.py tests/unit/test_retrieval.py tests/unit/test_demo_ui.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/baseline.xml` | Exit 0; 87 passed, 0 failed/skipped, 29.10 s. |
+| C M1 callbacks and context math | `-m pytest -q tests/unit/test_root_component.py tests/unit/test_context_component.py tests/unit/test_context_features.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/m1_callbacks.xml` | Exit 0; 15 passed, 6.68 s. Initial local integration test had one failure because its legacy branch fixture omitted A's new `canopy_roi_used`; corrected only C's test adapter to declare the selected ROI, then verified. No shared fixture or assertion was weakened. |
+| Query adapter checkpoint | `-m pytest -q tests/unit/test_retrieval.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/query_adapter.xml` | Exit 0; 5 passed, 5.68 s before subsequent evaluation/trace cases. |
+| Batch evaluation checkpoint | `-m pytest -q tests/unit/test_retrieval.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/evaluation_runner.xml` | Exit 0; 7 passed, 6.51 s before the final trace serialization case. |
+| UI / trace checkpoint | `-m pytest -q tests/unit/test_retrieval.py tests/unit/test_demo_ui.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/ui_trace.xml` | Exit 0; 9 passed, 14.42 s before the final trace case. Upload, actual changed fixture ranking, bad bytes, three-result degradation and production-unavailable mode exercised. |
+| Exhaustive oracle | `-m pytest -q tests/unit/test_similarity.py --junitxml=outputs/evaluation/task_c_resume_2026-12-03/exact_oracle.xml` | Exit 0; 7 passed, 0.34 s. |
+| Integrated unit regression | `-m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=outputs/evaluation/task_c_resume_2026-12-03/unit_regression.xml` | Exit 0; **220 passed, 0 failed/skipped, 2 deselected/BLOCKED**, 93.06 s. Includes all final Python changes. The two historical A tests require private annotation/split artifacts; no sealed split was opened. |
+| Task hygiene | `-m ruff check <19 changed task Python paths>` and `-m ruff format --check <same paths>` | Exit 0 for both; logs `ruff_check.log` and `ruff_format_check.log`. Only owned Python paths checked/formatted. |
+| Dependencies / whitespace | `-m pip check`; `git diff --check` | Both exit 0. No broken requirements. No dependency changes. |
+
+Fixture comparison command (exclusive-create output refuses to overwrite prior
+frozen results; choose a fresh output filename for reruns):
+
+```powershell
+./.venv/Scripts/python.exe scripts/evaluate.py --fixture --comparisons --output outputs/evaluation/task_c_resume_2026-12-03/fixture_comparisons.json
+./.venv/Scripts/python.exe -m streamlit run app.py
+```
+
+The fixed query has synthetic size 25 and predefined relevant IDs `tree-22` and
+`tree-28`. Baseline (`fixture-a22-v1`, `fixture-fit-v2`, `fixture-palette-v2`)
+returns `tree-28, tree-22, tree-16, tree-34, tree-40`; 7 eligible, 5 results.
+Predeclared no-root, no-context, trunk/canopy and two weight-priority variants
+each complete 1/1 fixture query, Precision@5 0.4 and Recall@5 1.0. Some lower ranks
+change as recorded in JSON. These six runs demonstrate arithmetic/comparison
+wiring only. They establish no real relevance, optimum weights or quality gain.
+Algorithm-improvement rounds on actual development images remain **0**.
+
+UI walkthrough: start the command above, keep the labeled synthetic mode, download
+or upload its PNG, run the query, inspect masks/values and group calculations,
+download JSON, then repeat with the three-image option or invalid bytes. Real
+gallery mode explicitly reports pending M2/M3. This is T3 fixture evidence; T6
+real upload/demonstration remains BLOCKED.
+
+### Dataset verification and failed prerequisite
+
+The user identified a local image folder during this turn. Located
+`E:/Projects/HCSDLDPT/500 Ảnh` and audited its files without running inference or
+altering any image. It contains 449 files: 428 JPG, 1 JPEG, 10 WEBP and 10 AVIF;
+179,807,440 bytes and 449 unique SHA-256 values. Both filename-based and full
+content-hash checks against all source and output hashes in the accepted 507-row
+P02 manifest found **0 matches**. Renaming alone does not explain the mismatch.
+Evidence: `local_dataset_audit.json` and `local_dataset_hash_audit.json`.
+
+The initial PowerShell-to-Python inline probe lost a non-ASCII path character;
+the corrected audit discovered the actual directory by its filesystem name and
+hashed all files. The results above are from the corrected audit, not that probe.
+
+The official Drive page was reachable via an HTTP read and showed 50 JPEG names
+in its initial listing; this does not establish a downloaded/checksummed corpus.
+No replacement images were collected. No local unverified image was ingested,
+converted, used for tuning, copied into a checkpoint or staged. The user was
+informed of the mismatch, asked for verified DATA-STD/RAW and replied that no
+other version is currently available. Dataset verification therefore remains
+**BLOCKED**. Preserve the supplied folder unchanged as user work.
+
+### Acceptance and next action
+
+| Layer / criterion | State | Action / accountable dependency |
+| --- | --- | --- |
+| C's mathematical and fixture integration, TC-01–TC-04 plus M1 consumer compatibility | PASS within the logged synthetic scope | A/B review C's callbacks, version pins, exclusion behavior and query normalizer boundary. Whole-team M1 still requires team confirmation. |
+| TC-05, real AC-X20–X37 / AC-Q-ROOT / AC-Q-CONTEXT / AC-P06/P07 | BLOCKED | Obtain verified DATA-STD/RAW, approved development split and independently authored root/ground/background references; consume accepted B providers, then run/freeze the bounded candidate comparison. |
+| TC-06 / production AC-P10 | BLOCKED | A supplies accepted M2 registry/profile; B supplies M3 complete gallery, valid-only frozen fit and candidate read API. Approve A22/A23. Do not substitute C's fixture normalizer/gallery. |
+| TC-07 / real AC-P11 / C's P12 / M4 | BLOCKED | Freeze A24 relevance protocol and unseen split, then run real evaluation plus successful Top-5 and separately degraded UI examples. No real relevance metric or screenshot exists yet. |
+| Full artifact/DB regression | BLOCKED where prerequisites are absent | A's two private artifact tests were explicitly deselected. No production PostgreSQL/gallery test was claimed or simulated. |
+
+The owner must resolve applicable A14/A18/A19 and A22–A24 decisions; no LIMITED
+approval is inferred. Request B's `normalize(result) -> Record` and exhaustive
+read handoff and A's M2 profile through their owned paths. Shared status/contract
+documentation stays with A. No further image tuning is justified without the
+verified inputs, references and development split.
+
+### Recoverable checkpoint
+
+No local commit was possible because Git author identity remains unset; none was
+guessed or configured. No remote branch/PR/merge was published. Final cumulative
+patch and new-file copies are in
+`outputs/evaluation/task_c_resume_2026-12-03/checkpoint/` against full base SHA
+`23a9e3cb4f2375f831e4b803005f5d9de2e4283f`. `manifest.json` records each recovery
+file's SHA-256. Only the 22 explicit Task C source/test/document paths are included;
+the unverified image folder and other user artifacts are excluded. A separate
+`evidence_sha256.json` covers this run's results. Previous checkpoints remain intact.
+
+To resume, verify hashes, branch and diff first. On this workspace retain the
+current edits. To restore elsewhere, use an isolated clean checkout at the full
+base SHA, run `git apply --check` on `tracked.patch`, apply it, then restore the
+new files at their recorded repository-relative paths. Follow TC-05's next action
+after the authorized dataset/reference and upstream gates become available.
+
+## 2026-12-03 — Stage I publication preparation
+
+The workspace user explicitly authorized pushing Task C to Git so other packages
+can consume the completed independent work. Publication scope is TC-01–TC-04 and
+the recorded fixture/development M1 callbacks plus integration preparation.
+TC-05–TC-07 remain open; no production quality or real-data acceptance is claimed.
+
+Pre-publication fetch confirmed `origin/develop` still at
+`23a9e3cb4f2375f831e4b803005f5d9de2e4283f` and no remote C branch. The tracked
+diff exactly matched `checkpoint/tracked.patch`, and all 12 new task files exactly
+matched the checkpoint copies. The preserved regression XML confirms 220 passed,
+0 errors/failures/skips; the two artifact-dependent A cases remain deselected and
+BLOCKED. Code and dependencies have not changed, so that evidence is reused.
+Only documentation is updated for publication. A non-mutating
+`git -c credential.interactive=false push --dry-run origin HEAD:refs/heads/feature/root-context`
+succeeded; remote authentication is available. Git author name/email were absent
+and were requested from the user without guessing an identity.
+
+Separately, the user requested removal of the unverified image collection. Its
+449 image files and directory were moved to the Windows Recycle Bin; subsequent
+checks confirmed that `500 Ảnh` is absent and Task C source/checkpoint remain
+present. The earlier dataset audit describes the pre-removal state. Images and
+private ignored evidence are excluded from the outgoing commits.
+
+The user supplied `phanthek2@gmail.com` for Git author identity. Configured only
+this repository with that email and display alias `phanthek2`; global Git settings
+were unchanged. Created the following small, scoped commits:
+
+- `8fbe25f`: root/context segmentation, measurements, development registrations
+  and component tests (TC-01/TC-02 and M1 preparation).
+- `6e148f6`: exact ranking, pinned query adapter, JSON trace, evaluation runner
+  and retrieval/math tests (TC-03/TC-04).
+- `4ea65f4a523985a5fb7bf3f2e86d3e7ff6ca9547`: labeled synthetic UI and UI tests
+  (TC-04). This is the cumulative code checkpoint; later docs do not change it.
+
+Scoped publication checks passed: Ruff lint and format on 19 Python files,
+whitespace check, literal credential scan on all 22 outgoing task paths, and
+comparison to the previously tested checkpoint. No new algorithm change or
+real-image tuning occurred. Only the 19 owned Python files and three Task C
+documents are included. Historical local recovery paths remain in this log for
+provenance; teammates can reproduce the synthetic checks from the branch without
+those ignored files.
+
+Publication target: `origin/feature/root-context`. The handoff is Stage I only:
+use A's shared `ComponentInputs` and registrations, review C's fixture pins and
+regional exclusion evidence, and keep production registry/gallery dependencies
+explicitly unavailable. C's proposal for B remains
+`normalize(FeatureExtractionResult) -> Record` with exact extraction profile
+identity, frozen fit ID and a complete candidate read. A/B should review those
+interfaces before production M2/M3 integration. The PR base is `develop`; no direct
+push or merge to `develop`/`main` is part of this publication.

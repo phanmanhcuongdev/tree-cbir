@@ -5,17 +5,17 @@
 | Field | Current record |
 | --- | --- |
 | Task ID | TASK-C |
-| Ownership status | UNASSIGNED |
-| Current branch | None assigned. Planned branch after approval: `feature/root-context`. |
-| Last completed subtask | None. Package implementation has not started. |
-| Next incomplete subtask | TC-01 · Begin root observation and measurement tests with complete and missing trunk fixtures. |
-| Completed acceptance criteria | None for this package. |
-| Pending or failed criteria | `AC-X20`–`AC-X37`, `AC-Q-ROOT`, `AC-Q-CONTEXT`, `AC-P06`, `AC-P07`, `AC-P10`, `AC-P11` and C's `AC-P12` evidence remain unverified for this package. |
-| Latest test results | None executed for this package. [03/08 regression and fixture baseline](../../testing.md#foundation-and-missing-tests) is pre-task evidence. |
-| Evidence paths | [Contract test foundation](../../testing.md#foundation-and-missing-tests) is prior evidence. No task-run evidence yet. |
-| Latest checkpoint commit | None for this package. Record the first verified code SHA or scoped patch base and recovery location. |
-| Outstanding integration dependencies | M1 trunk, canopy and branch contracts for production roots/context; A's M2 extractor and B's M3 gallery/fit for real query and M4. |
+| Ownership status | Workspace user identified TASK-C as their package. Shared task index still records UNASSIGNED; no named ownership or project-owner approval entry was added. |
+| Current branch | `feature/root-context`, based on merged `origin/develop` `23a9e3c`. The user authorized Stage I publication on 2026-12-03; publication target is `origin/feature/root-context`. |
+| Last completed subtask | TC-01 through TC-04 have synthetic evidence. Added C's M1 callbacks, integration with A's orchestrator/Hybrid, query adapter, JSON trace and batch-evaluation preparation. These do not close Stage II. |
+| Next incomplete subtask | TC-05: obtain checksum-matching DATA-STD/RAW, an approved development split and independent root/context references; then consume accepted B masks and evaluate the frozen candidate with A's trunk. |
+| Completed acceptance criteria | Stage I fixture checkpoints TC-01 to TC-04. Real-image and integrated acceptance remain open. |
+| Pending or failed criteria | Real-image AC-X20 to AC-X37, AC-Q-ROOT, AC-Q-CONTEXT, AC-P06/P07/P10/P11 and C's P12 evidence. |
+| Latest test results | Integrated unit regression: 220 passed, 0 failed/skipped, 2 artifact-dependent cases deselected/BLOCKED, 93.06 s. Scoped Ruff lint/format: PASS on 19 Python files. `pip check` and `git diff --check`: PASS. |
+| Evidence paths | [Task log and M1 handoff](../../logs/TASK-C.md#2026-12-03--develop-sync-and-c-m1-consumer-handoff), outputs/evaluation/task_c_resume_2026-12-03/: unit_regression.xml, fixture_comparisons.json, component_versions.json, local_dataset_hash_audit.json and checkpoint/. |
+| Latest checkpoint commit | Code checkpoint `4ea65f4a523985a5fb7bf3f2e86d3e7ff6ca9547`: component commit `8fbe25f`, retrieval/evaluation commit `6e148f6`, UI commit `4ea65f4`. Subsequent documentation commits keep this field pinned to the code checkpoint. Earlier patch recovery files remain under outputs/evaluation/task_c_resume_2026-12-03/checkpoint/. |
+| Outstanding integration dependencies | A's shared M1 contract is present and C's fixture callbacks are verified. B's accepted canopy/branch providers and M3 normalization/candidate reads are absent; A's accepted M2 production registry is pending. Whole-team M1/M2/M3/M4 remain open. |
 | Pending owner decisions | A14 root counting, A18/A19 root/context labels and exclusions, A22/A23 ranking profile and A24 relevance/quality gates as applicable. [Decision register](../../team_preparation/specification_decisions.md) |
-| Known blockers | Claim and approved `develop` base pending. Frozen references, gallery and fit are required for real verification. Authorized Stage I can use synthetic geometry and a labeled fixture gallery. |
+| Known blockers | The former local `500 Ảnh` folder had 449 files and 0 hashes matching the accepted P02 source/output manifest. At the user's explicit request, that folder was moved to the Windows Recycle Bin and is no longer in the workspace. Verified DATA-STD/RAW is still unavailable. References/split, accepted M2/M3 and ranking/quality approvals remain unavailable. Shared assignment record is still unsynchronized. |
 
 Update this record after each meaningful subtask. Put exact test commands/results, code and artifact IDs, experiment rounds and relevant decisions in `docs/logs/TASK-C.md` once substantive task work starts.
