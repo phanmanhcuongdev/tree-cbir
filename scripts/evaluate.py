@@ -6,14 +6,24 @@ import json
 from dataclasses import dataclass, replace
 from datetime import date
 from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO, StringIO
 from pathlib import Path
 from time import perf_counter
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 from PIL import Image
 
 from tree_cbir.models import SegmentationStatus
+from tree_cbir.segmentation.root_annotation import (
+    annotation_image_bytes,
+    create_annotation_project,
+    export_annotation_reference,
+    latest_annotation_draft,
+    load_annotation_project,
+    save_annotation_draft,
+)
 from tree_cbir.services.retrieval import (
     FixtureGallery,
     build_query_trace,
@@ -599,6 +609,396 @@ def evaluate_queries(cases, *, extract, gallery, profile, gallery_hashes=None):
     }
 
 
+ANNOTATION_HTML = r"""<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>Gán nhãn rễ và ngữ cảnh</title>
+<style>
+body{font:15px system-ui;margin:18px;background:#f4f6f5;color:#172b24}
+h1{font-size:22px;margin:0 0 8px}
+main{display:grid;grid-template-columns:minmax(380px,1fr) 330px;gap:20px}
+canvas{display:block;width:min(100%,768px);height:auto;background:white;
+cursor:crosshair;border:1px solid #abb9b1}
+aside{background:white;padding:16px;border-radius:8px;align-self:start}
+label{display:block;margin:10px 0 5px}
+input:not([type=checkbox]),select,textarea{box-sizing:border-box;width:100%;padding:7px}
+button{margin:5px 2px;padding:9px;border:1px solid #587565;background:white;
+border-radius:5px;cursor:pointer}
+.primary{background:#185c43;color:white}#status{white-space:pre-wrap;padding:12px;background:#e7eee9}
+.note{font-size:13px;color:#52675c}fieldset{border:1px solid #bdc8c0;margin-top:12px}
+@media(max-width:800px){main{display:block}aside{margin-top:15px}}
+</style><h1>Gán nhãn rễ, mặt đất và nền</h1>
+<p>Chỉ có ảnh gốc. Các ảnh này đã dùng cho phát triển, không phải tập kiểm tra độc lập.</p>
+<main><section><canvas id="canvas" width="768" height="1024"></canvas></section><aside>
+<label>Ảnh</label><select id="image"></select>
+<label>Lớp đang đánh dấu</label><select id="layer">
+<option value="root">Rễ lộ thiên — đỏ</option><option value="tree">Thân/tán/cành — xanh lá</option>
+<option value="ground">Mặt đất — nâu</option>
+<option value="background">Nền phía sau — xanh dương</option>
+<option value="ignore">Không chắc / bỏ qua — xám</option>
+<option value="root_review_roi">Vùng gốc đã kiểm tra — viền vàng</option></select>
+<p class="note">Chọn lớp, bấm các điểm quanh vùng rồi “Khép đa giác”. Có thể vẽ nhiều vùng.
+Phần chưa tô luôn được bỏ qua khi chấm điểm.
+Vẽ vùng gốc đã kiểm tra trước khi kết luận có/không có rễ.</p>
+<button id="close">Khép đa giác</button><button id="undo">Bỏ điểm cuối</button>
+<button id="remove">Xóa đa giác cuối của lớp</button><div id="counts" class="note"></div>
+<fieldset><legend>Thông tin nhãn</legend>
+<label>Rễ quan sát được?</label><select id="visibility">
+<option value="unknown">Chưa xác định / bị che</option>
+<option value="visible">Có rễ nhìn thấy</option>
+<option value="confirmed_absent">Đã kiểm tra và không có rễ lộ</option></select>
+<label>Người đánh dấu</label><input id="author" maxlength="100">
+<label>Người kiểm tra lại</label><input id="reviewer" maxlength="100">
+<label>Ngày đánh dấu</label><input id="date" type="date">
+<label>Phiên bản nhãn</label><input id="version" value="manual-v1" maxlength="100">
+<label>Ghi chú vùng mơ hồ / đa giác thô</label><textarea id="notes" rows="3"></textarea>
+<label><input id="inspected_root_region" type="checkbox"> Tôi đã kiểm tra vùng gốc đã vẽ.</label>
+<label><input id="independent" type="checkbox">
+Nhãn được tạo từ ảnh gốc, không dựa vào mặt nạ dự đoán.</label>
+<label><input id="reviewed" type="checkbox"> Người kiểm tra đã xem lại nhãn này.</label></fieldset>
+<button id="save" class="primary">Lưu bản nháp</button>
+<button id="export">Xuất nhãn đã duyệt</button>
+<p class="note">Lưu giữ các phiên bản cũ. Xuất nhãn chưa có nghĩa đã đạt nghiệm thu thuật toán.</p>
+<div id="status">Đang tải ảnh…</div></aside></main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const layers=['root','tree','ground','background','ignore','root_review_roi'];
+const colors={root:'#ff3b30',tree:'#00a85a',ground:'#a66a2b',background:'#2786ed',
+ignore:'#a0a0a0',root_review_roi:'#ffc400'};
+const labels={root:'Rễ',tree:'Cây',ground:'Đất',background:'Nền',ignore:'Bỏ qua',
+root_review_roi:'Vùng gốc'};
+const fields=['visibility','author','reviewer','date','version','notes',
+'inspected_root_region','independent','reviewed'];
+let shapes={},points=[],currentId=null,image=new Image();
+let activeLayer=$('layer').value;
+function status(message,bad=false){
+  $('status').textContent=message;
+  $('status').style.color=bad?'#a01818':'#172b24';
+}
+async function request(url,body){
+  const options=body===undefined?{}:{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  const response=await fetch(url,options),value=await response.json();
+  if(!response.ok)throw Error(value.error||'Không thực hiện được thao tác');
+  return value;
+}
+function paint(){
+  ctx.clearRect(0,0,768,1024);
+  if(image.complete&&image.naturalWidth)ctx.drawImage(image,0,0,768,1024);
+  for(const key of layers){
+    for(const polygon of shapes[key]||[]){
+      ctx.beginPath();
+      polygon.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();
+      ctx.strokeStyle=colors[key];ctx.lineWidth=2;
+      if(key!=='root_review_roi'){
+        ctx.globalAlpha=.28;ctx.fillStyle=colors[key];ctx.fill();
+      }
+      ctx.globalAlpha=1;ctx.stroke();
+    }
+  }
+  if(points.length){
+    ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+    ctx.strokeStyle=colors[activeLayer];ctx.lineWidth=2;ctx.stroke();
+    for(const p of points){
+      ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
+    }
+  }
+  $('counts').textContent=layers.map(k=>labels[k]+': '+(shapes[k]||[]).length).join(' · ');
+}
+function metadata(){
+  return Object.fromEntries(fields.map(k=>
+    [k,$(k).type==='checkbox'?$(k).checked:$(k).value]));
+}
+async function persist(exported=false){
+  if(points.length)throw Error('Hãy khép đa giác hoặc bỏ các điểm đang vẽ trước.');
+  const value=await request(exported?'/api/export':'/api/save',{
+    image_id:currentId,annotation:{metadata:metadata(),polygons:shapes}});
+  status((exported?'Đã xuất nhãn tham chiếu dạng dự thảo: ':'Đã lưu bản nháp: ')+value.path);
+  return value;
+}
+async function load(id){
+  currentId=id;shapes=Object.fromEntries(layers.map(k=>[k,[]]));points=[];
+  fields.forEach(k=>{
+    if($(k).type==='checkbox')$(k).checked=false;
+    else $(k).value=k==='visibility'?'unknown':k==='version'?'manual-v1':k==='date'?
+      new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}):'';
+  });
+  const saved=await request('/api/draft?id='+encodeURIComponent(id));
+  if(saved.draft){
+    shapes=saved.draft.polygons;
+    for(const [k,v]of Object.entries(saved.draft.metadata)){
+      if(fields.includes(k)){
+        if($(k).type==='checkbox')$(k).checked=v===true;else $(k).value=v??'';
+      }
+    }
+  }
+  image=new Image();image.onload=paint;
+  image.onerror=()=>status('Không tải được ảnh gốc đúng phiên bản.',true);
+  image.src='/api/image?id='+encodeURIComponent(id);
+  status('Vẽ nhãn từ ảnh gốc. Chưa có đáp án do chương trình tạo.');paint();
+}
+canvas.onclick=e=>{
+  if(!currentId)return;
+  const box=canvas.getBoundingClientRect();
+  points.push([
+    Math.max(0,Math.min(767,Math.round((e.clientX-box.left)*768/box.width))),
+    Math.max(0,Math.min(1023,Math.round((e.clientY-box.top)*1024/box.height)))
+  ]);paint();
+};
+$('close').onclick=()=>{
+  if(points.length<3){status('Cần ít nhất 3 điểm.',true);return;}
+  (shapes[activeLayer]??=[]).push(points);points=[];paint();
+};
+$('undo').onclick=()=>{points.pop();paint();};
+$('remove').onclick=()=>{(shapes[activeLayer]||[]).pop();paint();};
+$('layer').onchange=()=>{
+  if(points.length){
+    $('layer').value=activeLayer;
+    status('Khép đa giác hoặc bỏ các điểm trước khi đổi lớp.',true);return;
+  }
+  activeLayer=$('layer').value;paint();
+};
+$('save').onclick=()=>persist().catch(e=>status(e.message,true));
+$('export').onclick=()=>persist(true).catch(e=>status(e.message,true));
+$('image').onchange=async()=>{
+  const next=$('image').value;
+  try{if(currentId)await persist();await load(next);}
+  catch(e){$('image').value=currentId;status(e.message,true);}
+};
+request('/api/project').then(async project=>{
+  for(const item of project.cases){
+    const option=document.createElement('option');
+    option.value=item.image_id;option.textContent=item.image_id;$('image').append(option);
+  }
+  await load(project.cases[0].image_id);
+}).catch(e=>status(e.message,true));
+</script></html>"""
+
+
+def annotation_server(project_path, port=8766):
+    """Serve only selected original images and manual annotation operations on loopback."""
+    project_path = Path(project_path).resolve()
+    load_annotation_project(project_path)
+
+    class Handler(BaseHTTPRequestHandler):
+        def _error(self, error):
+            messages = {
+                "no independently labeled pixels are available": (
+                    "Chưa có vùng nào được đánh dấu."
+                ),
+                "ground/background/tree labels overlap; correct the manual polygons": (
+                    "Các vùng đất, nền và cây đang chồng nhau. Hãy sửa đa giác "
+                    "hoặc đánh dấu vùng mơ hồ."
+                ),
+                "determinate root visibility requires a manually inspected base ROI": (
+                    "Cần vẽ lớp 'Vùng gốc đã kiểm tra' trước khi kết luận có hoặc không có rễ."
+                ),
+                "visible roots require positive manually labeled root pixels": (
+                    "Bạn chọn 'Có rễ' nhưng chưa đánh dấu rễ trong vùng gốc đã kiểm tra."
+                ),
+                "author, reviewer, date and annotation version are required": (
+                    "Cần điền người đánh dấu, người kiểm tra, ngày và phiên bản nhãn."
+                ),
+                "human independence and completed reference review must be declared": (
+                    "Chỉ xuất nhãn sau khi xác nhận nhãn độc lập và người kiểm tra đã xem lại."
+                ),
+                "absence requires explicit human inspection and no positive root labels": (
+                    "Chỉ chọn 'Không có rễ' sau khi kiểm tra vùng gốc và không có vùng rễ đã tô."
+                ),
+                "review the unpainted pixels inside the inspected root ROI": (
+                    "Còn vùng chưa tô trong vùng gốc. Hãy đánh dấu hoặc ghi nhận là không chắc."
+                ),
+                "root positives extend beyond the manually reviewed ROI": (
+                    "Vùng rễ nằm ngoài vùng gốc đã kiểm tra. Hãy mở rộng vùng kiểm tra."
+                ),
+            }
+            self._send(
+                400,
+                {
+                    "error": messages.get(
+                        str(error),
+                        str(error) if isinstance(error, ValueError) else type(error).__name__,
+                    )
+                },
+            )
+
+        def _send(self, status, value, content_type="application/json; charset=utf-8"):
+            data = (
+                value
+                if isinstance(value, bytes)
+                else json.dumps(value, ensure_ascii=False).encode("utf-8")
+            )
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            try:
+                route = urlparse(self.path)
+                if route.path == "/":
+                    self._send(200, ANNOTATION_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                    return
+                project = load_annotation_project(project_path)
+                if route.path == "/api/project":
+                    self._send(200, {"cases": project["cases"], "status": "draft"})
+                elif route.path in ("/api/image", "/api/draft"):
+                    image_id = parse_qs(route.query).get("id", [""])[0]
+                    if route.path == "/api/image":
+                        self._send(200, annotation_image_bytes(project, image_id), "image/jpeg")
+                    else:
+                        self._send(200, {"draft": latest_annotation_draft(project_path, image_id)})
+                else:
+                    self._send(404, {"error": "Không có đường dẫn này."})
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                self._error(error)
+
+        def do_POST(self):
+            allowed = {
+                f"http://127.0.0.1:{self.server.server_port}",
+                f"http://localhost:{self.server.server_port}",
+            }
+            if self.headers.get("Origin") not in (None, *allowed):
+                self._send(403, {"error": "Chỉ nhận thao tác từ trang gán nhãn cục bộ."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if (
+                    not 0 < length <= 2_000_000
+                    or self.headers.get_content_type() != "application/json"
+                ):
+                    raise ValueError("invalid annotation request size or content type")
+                payload = json.loads(self.rfile.read(length))
+                if self.path == "/api/save":
+                    path = save_annotation_draft(
+                        project_path, payload["image_id"], payload["annotation"]
+                    )
+                elif self.path == "/api/export":
+                    path = export_annotation_reference(
+                        project_path, payload["image_id"], payload["annotation"]
+                    )
+                else:
+                    self._send(404, {"error": "Không có thao tác này."})
+                    return
+                self._send(200, {"path": str(path), "status": "draft_not_frozen"})
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                self._error(error)
+
+        def log_message(self, format, *args):
+            return
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def prepare_mask_protocol(project_path, prediction_run, destination, code_checkpoint):
+    """Bind reviewed human references to already frozen outputs; no inference or approval."""
+    project_path, prediction_run = Path(project_path).resolve(), Path(prediction_run).resolve()
+    project = load_annotation_project(project_path)
+    if (
+        not isinstance(code_checkpoint, str)
+        or len(code_checkpoint) != 40
+        or any(c not in "0123456789abcdef" for c in code_checkpoint)
+    ):
+        raise ValueError("supply the recorded 40-digit prediction code checkpoint")
+    freeze_path = prediction_run / "freeze.json"
+    freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
+    if not freeze.get("profile_identity") or not freeze.get("images"):
+        raise ValueError("prediction run requires a frozen identity/image manifest")
+    cases = []
+    missing = []
+    for case in project["cases"]:
+        image_id = case["image_id"]
+        folder = project_path.parent / ("case-" + sha256(image_id.encode()).hexdigest()[:16])
+        references = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in folder.glob("reference-*/reference.json")
+        ]
+        if not references:
+            missing.append(image_id)
+            continue
+        reference = max(references, key=lambda item: item["created_at_utc"])
+        draft = latest_annotation_draft(project_path, image_id)
+        cleaned = {key: draft[key] for key in ("metadata", "polygons")}
+        content_hash = sha256(
+            json.dumps(cleaned, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        ).hexdigest()
+        if content_hash != reference["annotation_content_sha256"]:
+            raise ValueError("manual draft changed since reference review; review/export it again")
+        if (
+            freeze["images"].get(image_id) != case["sha256"]
+            or reference["image"]["sha256"] != case["sha256"]
+        ):
+            raise ValueError("prediction/reference source image versions differ")
+        trace_path = prediction_run / f"{Path(image_id).stem}-trace.json"
+        trace = json.loads(trace_path.read_text(encoding="utf-8"))
+        if trace.get("source_sha256") != case["sha256"]:
+            raise ValueError("prediction trace source hash mismatch")
+        _annotation_metadata(reference["annotation"])
+        _mask_artifact(reference["tree_reference"], project_path.parent)
+        for name in ("root", "ground", "background"):
+            _mask_artifact(reference[name]["reference"], project_path.parent)
+            _mask_artifact(reference[name]["ignore"], project_path.parent)
+            mask = trace.get("masks", {}).get(name)
+            reference[name]["prediction"] = (
+                {
+                    "path": str(prediction_run / mask["path"]),
+                    "sha256": sha256((prediction_run / mask["path"]).read_bytes()).hexdigest(),
+                }
+                if mask
+                else None
+            )
+            reference[name]["prediction_mask_missing"] = mask is None
+            if mask:
+                _mask_artifact(reference[name]["prediction"], prediction_run)
+        reference["root"]["prediction_state"] = SegmentationStatus(
+            trace.get("components", {})
+            .get("root", {})
+            .get("status", SegmentationStatus.FAILED.value)
+        ).value
+        reference.update(
+            prediction_profile_id=freeze["profile_identity"],
+            prediction_code_checkpoint=code_checkpoint,
+        )
+        cases.append(reference)
+    if missing:
+        raise ValueError("reviewed human references are still missing for: " + ", ".join(missing))
+    destination = Path(destination).resolve()
+    destination.mkdir(parents=True, exist_ok=False)
+    empty = destination / "missing-prediction-empty.png"
+    Image.fromarray(np.zeros((1024, 768), dtype=np.uint8)).save(empty)
+    for case in cases:
+        for name in ("root", "ground", "background"):
+            if case[name]["prediction"] is None:
+                case[name]["prediction"] = {
+                    "path": str(empty),
+                    "sha256": sha256(empty.read_bytes()).hexdigest(),
+                }
+    manifest = (
+        Path(project["repo_root"])
+        / "outputs/preprocessing/standardization/standardization_manifest.csv"
+    )
+    payload = {
+        "schema": "task-c-segmentation-v1",
+        "status": "draft",
+        "mode": "real",
+        "split": "development",
+        "protocol_id": None,
+        "approval_ref": None,
+        "annotation_guide": project["annotation_guide"],
+        "cases": cases,
+        "dataset_manifest": {"path": str(manifest), "sha256": project["dataset_manifest_sha256"]},
+        "prediction_freeze_sha256": sha256(freeze_path.read_bytes()).hexdigest(),
+        "note": (
+            "Missing predictions score as empty masks with original failure/uncertainty state; "
+            "no absence inference."
+        ),
+    }
+    path = destination / "protocol.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"status": "DRAFT_NOT_FROZEN", "protocol": str(path), "cases": len(cases)}
+
+
 def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group(required=True)
@@ -606,6 +1006,13 @@ def main():
     modes.add_argument("--init-protocols", type=Path, metavar="NEW_DIRECTORY")
     modes.add_argument("--validate-protocol", type=Path)
     modes.add_argument("--protocol", type=Path, help="Frozen real retrieval protocol")
+    modes.add_argument("--init-annotations", type=Path, metavar="NEW_DIRECTORY")
+    modes.add_argument("--serve-annotations", type=Path, metavar="PROJECT_JSON")
+    modes.add_argument("--prepare-mask-protocol", type=Path, metavar="PROJECT_JSON")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--prediction-run", type=Path)
+    parser.add_argument("--prediction-checkpoint")
+    parser.add_argument("--mask-protocol-directory", type=Path)
     modes.add_argument(
         "--segmentation", type=Path, help="Frozen offline prediction/reference manifest"
     )
@@ -617,7 +1024,30 @@ def main():
     args = parser.parse_args()
     if args.comparisons and not args.fixture:
         parser.error("--comparisons is fixture-only; freeze real comparison profiles independently")
-    if args.init_protocols:
+    if args.serve_annotations:
+        with annotation_server(args.serve_annotations, args.port) as server:
+            print(f"Human annotation editor: http://127.0.0.1:{server.server_port}", flush=True)
+            print(
+                "Original images only; no automatic reference labels. Press Ctrl+C to stop.",
+                flush=True,
+            )
+            server.serve_forever()
+        return
+    if args.prepare_mask_protocol:
+        if not all((args.prediction_run, args.prediction_checkpoint, args.mask_protocol_directory)):
+            parser.error(
+                "mask protocols require prediction run, checkpoint and new output directory"
+            )
+        report = prepare_mask_protocol(
+            args.prepare_mask_protocol,
+            args.prediction_run,
+            args.mask_protocol_directory,
+            args.prediction_checkpoint,
+        )
+    elif args.init_annotations:
+        path = create_annotation_project(Path(__file__).resolve().parents[1], args.init_annotations)
+        report = {"status": "DRAFT_NO_HUMAN_LABELS_YET", "project": str(path)}
+    elif args.init_protocols:
         report = write_protocol_templates(args.init_protocols)
     elif args.validate_protocol:
         loaded = load_retrieval_protocol(args.validate_protocol)

@@ -1,0 +1,239 @@
+"""Human annotation workflow tested only with synthetic images/manual polygon fixtures."""
+
+import csv
+import json
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from runpy import run_path
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from tree_cbir.segmentation.root_annotation import (
+    annotation_image_bytes,
+    create_annotation_project,
+    export_annotation_reference,
+    latest_annotation_draft,
+    load_annotation_project,
+    reference_masks,
+    save_annotation_draft,
+    validate_annotation,
+)
+
+
+@pytest.fixture
+def project(tmp_path):
+    repo = tmp_path / "synthetic-repo"
+    images = repo / "data/standardized"
+    images.mkdir(parents=True)
+    stream = BytesIO()
+    Image.new("RGB", (768, 1024), (120, 190, 210)).save(stream, format="JPEG")
+    source = stream.getvalue()
+    (images / "fixture.jpg").write_bytes(source)
+    manifest = repo / "outputs/preprocessing/standardization/standardization_manifest.csv"
+    manifest.parent.mkdir(parents=True)
+    with manifest.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=["standardized_path", "output_sha256"])
+        writer.writeheader()
+        writer.writerow(
+            {"standardized_path": "fixture.jpg", "output_sha256": sha256(source).hexdigest()}
+        )
+    path = create_annotation_project(repo, tmp_path / "manual-fixture-project", ("fixture.jpg",))
+    return path, repo, source
+
+
+def rectangle(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def manual_fixture():
+    return {
+        "metadata": {
+            "author": "fixture-author",
+            "reviewer": "fixture-reviewer",
+            "date": "2026-12-03",
+            "version": "synthetic-test-only-v1",
+            "visibility": "visible",
+            "independent": True,
+            "reviewed": True,
+            "inspected_root_region": True,
+        },
+        "polygons": {
+            "root": [rectangle(10, 10, 11, 11)],
+            "ground": [rectangle(20, 20, 29, 29)],
+            "background": [rectangle(40, 40, 49, 49)],
+            "root_review_roi": [rectangle(9, 9, 12, 12)],
+        },
+    }
+
+
+def test_polygon_rasterization_preserves_unknown_pixels_and_root_tree_union():
+    masks = reference_masks(manual_fixture())
+    assert int(masks["root"].sum()) == 4
+    assert int(masks["ground"].sum()) == 100
+    np.testing.assert_array_equal(masks["tree"], masks["root"])
+    assert masks["ignore_ground"][0, 0]
+    assert not masks["ignore_ground"][20, 20]
+    assert masks["ignore_root"][20, 20]
+    assert not masks["ignore_root"][10, 10]
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        [[0, 0], [768, 0], [0, 1]],
+        [[0, 0], [1, 1]],
+        [[0, 0], [1, float("nan")], [1, 0]],
+        [[0, 0], [1, 1], [2, 2]],
+    ],
+)
+def test_invalid_manual_coordinates_are_rejected(shape):
+    with pytest.raises(ValueError):
+        validate_annotation({"metadata": {}, "polygons": {"root": [shape]}})
+
+
+def test_absence_requires_inspection_and_labeled_roi_not_empty_output():
+    data = manual_fixture()
+    data["metadata"]["visibility"] = "confirmed_absent"
+    with pytest.raises(ValueError, match="absence"):
+        reference_masks(data)
+    data["polygons"]["root"] = []
+    data["polygons"]["root_review_roi"] = [rectangle(20, 20, 29, 29)]
+    masks = reference_masks(data)
+    assert not masks["root"].any() and int((~masks["ignore_root"]).sum()) == 100
+    data["metadata"]["inspected_root_region"] = False
+    with pytest.raises(ValueError, match="inspection"):
+        reference_masks(data)
+
+
+def test_overlaps_and_unreviewed_exports_are_blocked(project):
+    path, _, _ = project
+    data = manual_fixture()
+    data["polygons"]["ground"] = [rectangle(9, 9, 12, 12)]
+    with pytest.raises(ValueError, match="overlap"):
+        reference_masks(data)
+    data = manual_fixture()
+    data["metadata"]["reviewed"] = False
+    with pytest.raises(ValueError, match="review"):
+        export_annotation_reference(path, "fixture.jpg", data)
+    assert not list(path.parent.glob("case-*/reference-*"))
+
+
+def test_annotation_history_and_reference_export_never_freeze_or_replace_source(project):
+    path, repo, source = project
+    data = manual_fixture()
+    first = save_annotation_draft(path, "fixture.jpg", data)
+    original = first.read_bytes()
+    data["metadata"]["notes"] = "manually revised synthetic fixture"
+    second = save_annotation_draft(path, "fixture.jpg", data)
+    assert first != second and first.read_bytes() == original
+    assert (
+        latest_annotation_draft(path, "fixture.jpg")["metadata"]["notes"]
+        == data["metadata"]["notes"]
+    )
+    exported = export_annotation_reference(path, "fixture.jpg", data)
+    reference = json.loads(exported.read_text(encoding="utf-8"))
+    assert reference["status"] == "reference_draft_not_frozen" and reference["approval_ref"] is None
+    assert reference["root"]["prediction"] is None
+    assert reference["prediction_profile_id"] is None
+    for name in ("root", "ground", "background"):
+        mask_path = Path(reference[name]["reference"]["path"])
+        assert sha256(mask_path.read_bytes()).hexdigest() == reference[name]["reference"]["sha256"]
+        with Image.open(mask_path) as image:
+            assert image.mode == "L" and image.size == (768, 1024)
+    assert (repo / "data/standardized/fixture.jpg").read_bytes() == source
+    assert load_annotation_project(path)["status"] == "draft"
+
+
+def test_case_whitelist_and_source_integrity_are_enforced(project):
+    path, repo, _ = project
+    metadata = load_annotation_project(path)
+    with pytest.raises(ValueError, match="outside"):
+        annotation_image_bytes(metadata, "../private.txt")
+    (repo / "data/standardized/fixture.jpg").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="changed"):
+        save_annotation_draft(path, "fixture.jpg", manual_fixture())
+
+
+def test_annotation_http_serves_only_originals_and_explicit_manual_actions(project):
+    path, _, source = project
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    server = api["annotation_server"](path, 0)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with urlopen(base + "/api/image?id=fixture.jpg", timeout=5) as response:
+            assert response.read() == source
+        with urlopen(base + "/", timeout=5) as response:
+            html = response.read().decode("utf-8")
+            assert "canvas" in html and "prediction" not in html
+        data = json.dumps({"image_id": "fixture.jpg", "annotation": manual_fixture()}).encode()
+        headers = {"Content-Type": "application/json"}
+        with urlopen(Request(base + "/api/save", data, headers), timeout=5) as response:
+            assert json.load(response)["status"] == "draft_not_frozen"
+        with pytest.raises(HTTPError) as error:
+            urlopen(
+                Request(
+                    base + "/api/export", data, {**headers, "Origin": "https://unrelated.example"}
+                ),
+                timeout=5,
+            )
+        assert error.value.code == 403
+        with pytest.raises(HTTPError):
+            urlopen(base + "/api/image?id=../private.txt", timeout=5)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_binding_requires_all_reviewed_references_and_preserves_missing_prediction_failure(
+    project, tmp_path
+):
+    path, _, source = project
+    api = run_path(str(Path(__file__).resolve().parents[2] / "scripts/evaluate.py"))
+    predicted = tmp_path / "frozen-runtime"
+    predicted.mkdir()
+    image_hash = sha256(source).hexdigest()
+    (predicted / "freeze.json").write_text(
+        json.dumps(
+            {
+                "profile_identity": "fixture-prediction-run",
+                "images": {"fixture.jpg": image_hash},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (predicted / "fixture-trace.json").write_text(
+        json.dumps(
+            {
+                "source_sha256": image_hash,
+                "masks": {},
+                "components": {"root": {"status": "FAILED"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    destination = tmp_path / "bound-protocol"
+    with pytest.raises(ValueError, match="missing"):
+        api["prepare_mask_protocol"](path, predicted, destination, "1" * 40)
+    assert not destination.exists()
+    export_annotation_reference(path, "fixture.jpg", manual_fixture())
+    result = api["prepare_mask_protocol"](path, predicted, destination, "1" * 40)
+    payload = json.loads(Path(result["protocol"]).read_text(encoding="utf-8"))
+    assert payload["status"] == "draft" and payload["approval_ref"] is None
+    assert payload["cases"][0]["root"]["prediction_state"] == "FAILED"
+    assert payload["cases"][0]["root"]["prediction_mask_missing"]
+    with Image.open(payload["cases"][0]["root"]["prediction"]["path"]) as mask:
+        assert np.count_nonzero(mask) == 0
+    changed = manual_fixture()
+    changed["metadata"]["notes"] = "requires another review"
+    save_annotation_draft(path, "fixture.jpg", changed)
+    with pytest.raises(ValueError, match="changed since"):
+        api["prepare_mask_protocol"](path, predicted, tmp_path / "stale-protocol", "1" * 40)
