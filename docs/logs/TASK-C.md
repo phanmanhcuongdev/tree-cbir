@@ -1395,3 +1395,19 @@ needs accepted production extraction/provider evidence, B needs accepted M3,
 complete reads and connection/replay, and C then needs independent relevance
 evaluation/demo. No separate reviewer is requested. TC-05/TC-06/TC-07 stay open;
 neither PASS nor LIMITED is invented to satisfy the requested completion wording.
+
+### Follow-up: why the frozen 333 root candidate misses almost all support
+
+Read-only diagnosis of the existing round-1 outputs, without any parameter or
+source-image/annotation change: supported human root area 16,393 pixels; estimated
+search ROI contains only 1,585 (9.67%). Its estimated base is (326,986), width
+18 px; search box [254,968,399,1024) while the manual root bounds are
+[100,911,620,1021). Thus most annotated roots are never searched. Of the 1,585
+covered pixels, 278 overlap A's predicted trunk mask and are excluded; of the
+remaining 1,307, only 11 satisfy the unchanged Lab-distance-5 predicate, and only
+2 survive basal connectivity. These identify C's search geometry/appearance
+limitations and imperfect upstream trunk exclusion separately. No conclusion
+that the human must redraw follows from this diagnosis. Private pinned counts:
+`outputs/evaluation/task_c_completion_2026-12-03/failure_diagnosis_333.json`.
+This is failure analysis of an already exposed coarse example, not a new tuned
+candidate or independent quality claim; method-round count stays 1.
