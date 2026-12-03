@@ -530,3 +530,149 @@ Remote verification is also recorded locally in `publication_result.json`.
 No PR was opened or merged by this push. Teammates can review the
 [published branch](https://github.com/phanmanhcuongdev/tree-cbir/tree/feature/root-context)
 or prepare a [PR against develop](https://github.com/phanmanhcuongdev/tree-cbir/compare/develop...feature/root-context?expand=1).
+
+## 2026-12-03 — Independent preparation for TC-05–TC-07
+
+### Scope, readiness and references
+
+The user requested completion of remaining C-owned work that can proceed without
+new A/B artifacts. Resumed clean `feature/root-context` at published base
+`424252efc900edd1f17f1eb6f55eabaa452872ef`; fetch found no newer A/B/develop work.
+Re-read task/progress, five repository skills, updated A handoff, ownership,
+acceptance and the canonical real-image evaluation protocol. No additional agent
+was delegated. All edits stay in C-owned paths and add no dependencies or SQL.
+
+Delivered independent preparation **TC-05-P, TC-06-P and TC-07-P**. These are
+preparation checkpoints, not completion of TC-05/06/07, not M2/M3/M4 acceptance,
+and not an owner-approved LIMITED release. Numerical and runtime-boundary
+verification is **PASS on synthetic/test-double inputs**. Real quality and live
+integration remain **BLOCKED** by verified data, independent references/splits,
+accepted A/B producers and the applicable owner decisions. Real-image
+algorithm-improvement rounds remain **0**; no images or sealed artifacts were
+restored, predicted, annotated, tuned on or collected in this continuation.
+
+### Changes and reviewable handoff
+
+- **TC-05-P / offline quality:** added bool-mask pixel arithmetic and a
+  checksum/provenance-checked saved-prediction scorer in `scripts/evaluate.py`.
+  It reports root visibility/abstention/failure counts, visible-reference pixel
+  quality including failed/abstained cases, false-positive area/image rate on
+  verified negatives, separate ground/background metrics, tree contamination
+  and region overlap. Empty/empty overlap and unsupported denominators are null;
+  unknown root visibility earns no pixel score. Strict canonical lossless masks,
+  independent annotation metadata, tree/root reference consistency and reference
+  disjointness are checked. Labels are offline inputs only, never inputs to
+  production extraction or normalization.
+- **TC-06-P / runtime port:** `RetrievalBackend` takes an accepted production
+  `ExtractorQuery`, complete gallery records, gallery ID, exact image hash map and
+  supplied image-reader callable. It rejects fixture profiles and incompatible
+  snapshots, copies/fixes numeric gallery arrays read-only, and verifies image
+  bytes before display. `load_backend` loads only an explicitly configured local
+  `module:factory`; factory/normalizer/image-reader error messages are sanitized.
+  Query raw values/validity are preserved before a normalizer can mutate them.
+  A/B still supply the real implementations; no persistence or fit logic is
+  invented in C.
+- **TC-06-P / UI:** real mode can consume the supplied backend through
+  `TREE_CBIR_BACKEND`; it has a real upload workflow, missing-upload/dependency
+  errors, exact ranking and trace display. Missing configuration remains
+  unavailable. Synthetic PNG/gallery/sample fallback stays isolated in fixture
+  mode. Production-shaped test doubles exercise this path but provide no actual
+  M2/M3 artifact or real demonstration evidence.
+- **TC-07-P / configuration:** added strict versioned ranking serialization and
+  complete-policy digest in `similarity.py`. This identifies changed settings
+  even when a profile name is reused. The metric is unchanged. Profile
+  serialization carries no owner approval or fitted normalization parameters.
+- **TC-07-P / frozen evaluation:** the runner can validate and consume an explicit
+  frozen retrieval protocol, verify approved-manifest image membership, image
+  bytes/canonical shape, ID/hash/known-group separation, judgment scope/provenance
+  and backend gallery/full ranking-policy compatibility. Complete relevance
+  requires the full gallery pool; partial relevance never silently supplies a
+  recall denominator or treats unknown judgments as negatives. Unknown group
+  identities stay disclosed. Query failures retain their denominator and only
+  exception classes are recorded. The frozen protocol hash links complete input
+  and judgment provenance. Reports retain `quality_gate: NOT_ASSESSED`.
+- **Drafts and guide:** the owned Task C checklist now includes a practical
+  root/context labeling guide, independent relevance proposal, input schemas,
+  commands and proposed A/B runtime port. CLI creates empty draft manifests and
+  a clearly uncalibrated ranking proposal without data/approval/profile IDs.
+  Drafts cannot run as frozen evaluations and existing artifacts cannot be
+  overwritten by generation. Dataset/group/fit custody and human review still
+  need the accountable owners; syntactic validation cannot certify them.
+
+Review requests for the accountable owners, not approvals:
+
+| Owner | Request / pending input |
+| --- | --- |
+| Project owner / A14, A19, A24 | Review `task-c-label-guide-proposal-v1`, the independent reference/ignore rules and actual positive/negative/unknown case coverage/targets before real runs. |
+| Project owner / A22–A24 | Review `task-c-relevance-proposal-v1` and the generated ranking starting hypothesis (weights 0.35/0.30/0.15/0.10/0.10, query coverage 0.50, pair 0.45). These are draft development hypotheses, not calibrated or enabled defaults. |
+| A / M2 | Supply the accepted production profile and registrations after component review. No shared model/contract/extractor file changed here. |
+| B / M3 | Adapt the complete exact-candidate read, frozen-fit normalizer, gallery ID, image hashes and image bytes to the documented port. Query Record validity is scoring validity, a subset of measured raw validity and fit-active dimensions; raw validity is retained separately. Supply fit-corpus provenance proving exclusion of held-out queries, not only a fit ID. |
+| C / remaining work | After verified data and approvals arrive, prepare/review independent annotations and judgments, run the bounded development comparison, freeze settings, integrate actual M2/M3 and perform held-out quality/demo. |
+
+### Verification
+
+Run directory: `outputs/evaluation/task_c_independent_2026-12-03/` (ignored/local).
+All Python commands below use `./.venv/Scripts/python.exe` from the repository root.
+
+| Check | Exact selector / arguments after interpreter | Result |
+| --- | --- | --- |
+| Focused final preparation | `-m pytest -q tests/unit/test_root_evaluation.py tests/unit/test_retrieval.py tests/unit/test_demo_ui.py tests/unit/test_similarity.py --junitxml=outputs/evaluation/task_c_independent_2026-12-03/final_focused.xml` | Exit 0, **31 passed**, 0 failed/skipped, 18.57 s before the final report-metadata/error-wrapping changes; final regression below includes those final changes. |
+| Integrated unit regression | `-m pytest -q -p no:cacheprovider tests/unit --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_annotation_rasterization_and_dimensions --deselect=tests/unit/test_trunk_annotations_and_splits.py::test_curated_dataset_splits_disjoint_and_complete --junitxml=outputs/evaluation/task_c_independent_2026-12-03/unit_regression.xml` | Exit 0, **234 passed**, 0 failed/skipped, **2 deselected/BLOCKED**, 86.02 s. The same private artifact-dependent A cases remain unavailable. |
+| Scoped lint/format | `-m ruff check` and `-m ruff format --check` on app.py, scripts/evaluate.py, services/retrieval.py, similarity.py and the four changed C test files | Both exit 0, 8 files formatted; ruff_check.log / ruff_format.log. |
+| New drafts | `scripts/evaluate.py --init-protocols outputs/evaluation/task_c_independent_2026-12-03/drafts --output outputs/evaluation/task_c_independent_2026-12-03/draft_generation.json` | Exit 0; **DRAFT**, three files created, all approval/runtime-data IDs unresolved. |
+| Draft cannot claim a frozen run | `scripts/evaluate.py --validate-protocol outputs/evaluation/task_c_independent_2026-12-03/drafts/retrieval_protocol.json` | Expected exit **1**, BLOCKED with a draft/frozen diagnostic. This negative-path check passes; no real evaluation was attempted. |
+| Missing producer remains unavailable | `scripts/evaluate.py --protocol outputs/evaluation/task_c_independent_2026-12-03/drafts/retrieval_protocol.json` | Expected exit **2**, requires configured M2/M3 backend; no fixture substitution. |
+| Fixture arithmetic compatibility | `scripts/evaluate.py --fixture --comparisons --output outputs/evaluation/task_c_independent_2026-12-03/fixture_comparisons.json` | Exit 0, explicit synthetic mode; retained fixed baseline and five comparison runs. No new weight selection or real relevance claim. |
+| Dependency integrity | `-m pip check` | Exit 0; no broken requirements. |
+| Publication hygiene | Scoped literal credential scan and `git diff --check` | PASS; no protected data/credentials or external artifacts selected. |
+
+The first backend test run had one assertion mismatch because the test supplied
+both an incomplete hash map and a stale fit, so hash validation correctly ran
+first. Fixed the test to preserve the full candidate/hash set while changing
+only the fit; subsequent focused and integrated checks passed. Initial failure
+XML remains in the run directory. No production assertion was weakened.
+
+The only successful production-shaped executions in this turn are explicit
+synthetic doubles in test files/temp directories. They must not be counted as
+real owner-approved profiles, relevance, corpus evidence, PostgreSQL integration
+or the M4 demonstration. No DB acceptance was claimed. The two excluded legacy
+tests remain BLOCKED and were not replaced with synthetic evidence.
+
+### Review description prepared for the Task C branch
+
+**Title:** feat(task-c): prepare independent mask evaluation and M2/M3 integration
+
+The branch provides fixture-verified root/context producers and exact retrieval,
+plus the C-owned preparation needed before real artifacts arrive: a configurable
+production backend port/UI, frozen-input evaluation tools and draft annotation,
+relevance and ranking protocols. Stage I TC-01–TC-04 and preparation TC-05-P/06-P/
+07-P have synthetic evidence. TC-05–TC-07 real gates remain open. No shared
+contract, schema, SQL, normalization fit or production component configuration
+was changed. Request A's interface/profile review, B's normalizer/gallery read
+review and owner review of the clearly pending protocol decisions. Validation:
+234 unit tests passed; two private A checks are explicitly blocked. No image or
+reference artifacts are included. Base PR on `develop`; do not merge it as a
+completed real-data Task C release.
+
+### Recoverable checkpoint and publication target
+
+Code checkpoint: `f5fe2549a4ba37b14a82a9d2880436e59142467f`, committed with
+`feat(task-c): prepare backend and offline evaluation (TC-05-P/TC-06-P/TC-07-P)`.
+The commit includes exactly the eight reviewed Python paths, including the new
+`tests/unit/test_root_evaluation.py`. The subsequent documentation commit includes
+only this log, C's checklist/guide and C's progress record. Git author settings
+remain the user-authorized repository-local identity from the earlier push.
+
+Continue the already authorized branch publication to `origin/feature/root-context`
+using a normal fast-forward push, then verify local/remote HEAD and a clean
+workspace. Keep `develop`/`main` unchanged and do not self-merge a production
+release. Final push verification and evidence hashes are retained locally in
+`outputs/evaluation/task_c_independent_2026-12-03/`. Teammates can reproduce all
+synthetic checks without the private/local artifacts. No PR or owner approval is
+implied by publishing this continuation.
+
+Next actionable work requires a state change: obtain verified DATA-STD and
+independent development references, approve the proposed protocol and begin
+TC-05's bounded real-image study; receive/review the actual A/B M2/M3 interfaces
+before final integration, held-out evaluation and demonstration. Until then,
+completed independent preparation is preserved and real gates stay BLOCKED.

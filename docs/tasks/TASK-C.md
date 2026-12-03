@@ -56,6 +56,19 @@ match the accepted P02 manifest.
 - [ ] **TC-06** Replace query and gallery doubles with the M2 extractor and B's M3 database/normalization. Check gallery and fit compatibility, complete eligible search, same preprocessing, exact oracle results, and real trace reproducibility. Record the ranking profile after owner sign-off and keep fixtures from production output.
 - [ ] **TC-07** Run real held-out retrieval evaluation after freeze. Record relevance rubric, Precision@5, Recall@5 where defined, completion/coverage, latency, failures, group ablation and weight sensitivity according to the evaluation protocol. Run the real unseen-image demonstration with five distinct eligible results and a separately degraded example using B's setup. Provide the UI walkthrough and observed trace at **M4** for A's combined report and release.
 
+Independent preparation delivered on 2026-12-03 (the three Stage II items above
+remain open):
+
+- [x] **TC-05-P** Draft root/context labeling rules and implement the offline
+  prediction/reference mask scorer with provenance/checksum and contamination
+  checks. Mathematical verification uses synthetic masks only.
+- [x] **TC-06-P** Implement the explicit M2/M3 backend port, image integrity checks
+  and configurable real-mode UI. Verify behavior using production-shaped test
+  doubles; no actual accepted production backend is supplied here.
+- [x] **TC-07-P** Implement frozen retrieval protocol validation/execution,
+  versioned ranking serialization and draft protocol/config generation. Draft
+  proposals await owner review and real-data calibration.
+
 ## Acceptance, evidence and handoff
 
 - Apply `AC-X20`–`AC-X37`, `AC-Q-ROOT`, `AC-Q-CONTEXT`, `AC-P06`, `AC-P07`, `AC-P10`, `AC-P11` and C's retrieval/demo contribution to `AC-P12`. Use the [acceptance criteria and Definition of Done](../acceptance_criteria.md), [real-image protocol](../team_preparation/evaluation_protocol.md) and [test tiers](../testing.md) for M1/M4. Separate root visibility/false positives, exact rank agreement and judged relevance.
@@ -64,3 +77,161 @@ match the accepted P02 manifest.
 - Handoff using package/status, completed `TC-*` IDs, changed paths, tests and results, profile IDs, real vs fixture evidence, M1/M4 artifacts and unresolved approval/failure status. Stop at the shared round cap or when evidence shows no viable improvement. If M2 or M3 blocks real evaluation, preserve all independent results with the real gate reported `BLOCKED`. A `LIMITED` prototype requires owner review.
 - Use the [evidence layout](../acceptance_criteria.md#evidence-layout) and [task handoff template](../templates/task_handoff.md). Label relevance metrics unavailable when judgments are insufficient.
 - After claiming, branch `feature/root-context` from approved `develop`. Split reviewable root/context, retrieval and UI/evaluation PRs against `develop`. Request A for contract review and B for data/fit compatibility. [Git and PR workflow](../team_workflow.md#claim-and-branch-workflow)
+
+## Independent preparation: annotation and evaluation guide
+
+The following is C's **proposal for review**, not a change to the canonical
+feature specification or an approval of A14/A19/A22–A24. Do not enable production
+settings or report held-out acceptance merely because a manifest validates.
+
+### Root/context labeling proposal v1 — TC-05-P
+
+Use guide ID `task-c-label-guide-proposal-v1`. Annotate approved, checksum-verified
+P02 images on the canonical 768-wide by 1024-high RGB grid. Store lossless,
+single-channel PNG masks with 0 for excluded and 255 for included pixels. Keep
+image bytes unchanged. Do not derive independent reference masks from predictions
+or use model output as the initial reference. No external AI inference is used.
+
+| Reference | Labeling rule and ambiguity handling |
+| --- | --- |
+| Exposed roots | Visible woody surface roots attached to the tree-base region. Exclude trunk/basal flare that cannot be distinguished as a root, soil, grass, stones, fallen branches and unrelated structures. Put ambiguous boundaries/attachment into an ignore mask and document the uncertainty. A14 counting/anchor parameters remain pending calibration and approval. |
+| Root visibility | `visible`: independently observable exposed roots with nonzero annotated support. `confirmed_absent`: an adequately inspected, observable base region supports absence; the root reference is empty. `unknown`: occlusion, clipping or ambiguity prevents that decision. An empty unknown mask is not a verified negative. |
+| Ground | Independently visible ground/support surface. Exclude all known tree/root pixels and uncertain boundaries. Do not copy the algorithm's lower ROI as the reference. Record horizon/ground ambiguity, especially buildings, containers, pavement and sloping terrain. |
+| Background | Independently visible surroundings behind the tree. Exclude ground and all known tree/root positives. Ground/background reference masks must be disjoint on jointly annotated pixels. |
+| Tree union | Independently annotate the union of visible trunk, foliage, woody branches and roots needed to quantify context contamination. It must include all annotated positive root pixels. Do not substitute the union of algorithm predictions for this reference. |
+| Ignore masks | One optional mask per region for genuinely unobservable/unlabeled pixels. Freeze it before inspecting predictions. Preserve earlier annotation revisions and explain corrections; never hide known algorithm errors by enlarging ignore masks afterward. |
+
+For every image retain ID and source hash, split and exposure/correlation records,
+annotation author/pseudonym, reviewer, ISO date, tool and revision. Disclose coarse
+polygons and disputed boundaries. Include visible roots, verified negatives,
+unknown visibility, thin roots, soil/grass lookalikes, clipped/occluded bases,
+natural/built settings and incomplete upstream exclusions in the development
+plan. Minimum counts and numerical quality thresholds still require A24 review.
+
+The offline scorer takes **saved** predictions; references are never passed to
+`ExtractorQuery`, the backend factory, normalizer or production component inputs.
+Root PARTIAL/UNCERTAIN predictions are conservatively classified as abstentions.
+Their masks still count toward positive-case pixel quality and false-positive
+pixels on verified negatives. Primary root IoU/Dice/precision/recall aggregate
+only visible reference roots, including misses/abstentions. Empty/empty overlap is
+undefined, not a perfect result. Unknown root references have no pixel-quality
+claim. Negative false-positive image rate counts any predicted positive pixels,
+even when the predictor abstains. Ground/background quality, known-tree
+contamination and mutual prediction overlap are reported separately. All reports
+retain `quality_gate: NOT_ASSESSED` until reviewed against approved targets.
+
+### Retrieval relevance and ranking proposal v1 — TC-07-P
+
+Use rubric ID `task-c-relevance-proposal-v1` pending owner approval. Review query
+and candidate images independently of scores, ranks, filenames and feature
+vectors. Judge overall woody-tree morphology at comparable framing: trunk form
+and canopy structure are primary; exposed branches/roots provide supporting
+evidence. Similar background/ground alone cannot establish relevance. Record
+`relevant`, `not relevant` or `unjudgeable`, assessors/date and disagreement
+adjudication. Encode known judgments as JSON booleans; omit unjudgeable items from
+a partial pool. Do not silently encode unknown as false. Freeze the rubric,
+assessor process and cases before scoring a held-out set.
+
+- `judgment_scope: none`: no relevance claims; report coverage/completion only.
+- `partial`: record exactly the judged pool. Precision@5 is unavailable if a
+  returned item is unjudged. Recall@5 also needs an independently sourced positive
+  total of relevant gallery items; a top-5 judged pool does not establish that total.
+- `complete`: judge every image in the frozen gallery. The positive total is the
+  count of true judgments. Recall is undefined when that count is zero.
+
+Precision uses five slots even for fewer than five results. Failures and
+abstentions remain in end-to-end denominators; successful-only metrics are
+separate. Gallery-only fit provenance must be supplied by B: a matching fit ID
+alone does not prove the query was excluded from fitting. Freeze ID/hash and
+known same-tree/near-duplicate grouping across gallery and queries; unknown group
+identities are reported explicitly rather than treated as verified independence.
+
+The generated **uncalibrated proposal** uses group order trunk/canopy/branch/root/
+context, weights `[0.35, 0.30, 0.15, 0.10, 0.10]`, query coverage 0.50 and pair
+coverage 0.45, bounded MAE with a unit missing-coordinate cost and positive shared
+trunk/canopy evidence. This preserves morphology priority and all five groups.
+These numbers are starting hypotheses for approved development comparisons,
+not production defaults or selected best settings. Derive active dimensions from
+B's frozen fit; never hand-enable unavailable/constant dimensions. Predeclare
+group-removal and weight alternatives before the holdout. Keep weights fixed per
+profile; no per-query weight redistribution. Context-only matching stays ineligible.
+
+### Reproducible draft generation and input schemas
+
+Generate new empty drafts in an unused local directory:
+
+```powershell
+./.venv/Scripts/python.exe scripts/evaluate.py --init-protocols outputs/evaluation/task-c-protocol-drafts
+```
+
+This creates `retrieval_protocol.json`, `segmentation_protocol.json` and
+`ranking_proposal.json`. They have `status: draft`, no invented image IDs/hashes,
+no approval reference and no accepted profile/fit. They cannot run as a frozen
+evaluation. Repeated generation refuses to overwrite existing files. Keep real
+images/labels and completed manifests in the team's approved private artifact
+store, not in the public source branch.
+
+Both frozen schemas use `protocol_id`, `status: frozen`, explicit `mode` (`real`
+or `synthetic_fixture`) and `split` (`development`, `held_out` or `fixture`). Real
+protocols require a recorded `approval_ref` and `dataset_manifest` artifact. Each
+artifact is `{ "path": "relative-or-absolute-file", "sha256": "64 lowercase hex digits" }`;
+relative paths resolve beside the protocol. The approved dataset CSV must contain
+the P02 `output_sha256` column, and every referenced real source image must belong
+to that manifest. Masks are separate artifacts on the canonical grid.
+
+| Schema | Required case/header fields beyond the common fields |
+| --- | --- |
+| `task-c-segmentation-v1` | Header `annotation_guide`; nonempty `cases`. Each case has `image_id`, `image` artifact, `prediction_profile_id`, `prediction_code_checkpoint`, `annotation` object (`independent: true`, author, reviewer, ISO date, tool, version), `tree_reference` artifact and `root`, `ground`, `background` objects. Each region has `reference` and `prediction` artifacts and optional `ignore`. Root additionally has `visibility` and `prediction_state` using the exact SegmentationStatus string. |
+| `task-c-retrieval-v1` | Header `gallery_id`, `relevance_rubric`, serialized `ranking`, nonempty `gallery` and `queries`. Gallery rows have `image_id`, `image` artifact, `group_id` (known identity or null). Query rows have `query_id`, `image`, `group_id`, explicit `judgment_scope`, `judgments` (ID-to-boolean object or null), assessor list and ISO assessment date when judged. Partial judgments may provide `relevant_total` only with `relevant_total_source`. Complete judgments cover exactly the full gallery. |
+
+Serialize the actual scoring configuration with
+`ranking_profile_data(profile)`; restore with `ranking_profile_from_data(data)`.
+The schema is `task-c-ranking-v1`, with metric
+`bounded-mae-with-unit-missing-cost-v1`, exact extractor/fit/profile identities,
+38 JSON boolean active flags, weights and coverage thresholds. The full policy
+digest changes if settings change even when a caller reuses the same profile ID.
+
+Validate inputs before loading a backend, then run with a fresh output filename:
+
+```powershell
+./.venv/Scripts/python.exe scripts/evaluate.py --validate-protocol PATH_TO_FROZEN_RETRIEVAL_JSON
+./.venv/Scripts/python.exe scripts/evaluate.py --segmentation PATH_TO_FROZEN_SEGMENTATION_JSON --output NEW_MASK_REPORT_JSON
+./.venv/Scripts/python.exe scripts/evaluate.py --protocol PATH_TO_FROZEN_RETRIEVAL_JSON --backend TEAM_MODULE:FACTORY --output NEW_RETRIEVAL_REPORT_JSON
+```
+
+Replace all uppercase placeholders with actual team-provided paths/factory. Input
+validation checks artifact hashes, canonical source/mask formats, query/gallery
+ID/hash separation, known correlated groups, judgment completeness/provenance
+and configuration compatibility. It does not certify human judgment quality,
+owner approval authenticity, segmentation quality or normalization fit custody.
+
+### M2/M3 backend port and UI — TC-06-P
+
+The local factory `TEAM_MODULE:FACTORY` returns C's
+`services.retrieval.RetrievalBackend` with these explicit inputs:
+
+| Input | Producer/responsibility |
+| --- | --- |
+| `query: ExtractorQuery` | C adapter wrapping A's accepted PRODUCTION ExtractionProfile/registrations, B's supplied frozen-fit `normalize(extraction) -> Record` and the approved RankingProfile. References/judgments are not inputs. |
+| `records` | B's complete compatible gallery read, not ANN Top-N preselection. C materializes a fixed snapshot, verifies unique IDs/profile/fit and copies read-only numeric payloads before exact ranking. |
+| `gallery_id` | B's published version identity. |
+| `image_sha256` | B's exact mapping of candidate image IDs to source image hashes, covering every candidate. |
+| `read_image(image_id) -> bytes` | B/team local image reader. C checks the returned bytes against the published hash before UI display. No SQL is introduced into the UI. |
+
+The port rejects fixture extraction profiles in real mode and rejects malformed,
+duplicate or mixed-version snapshots. It cannot establish M2/M3 acceptance without
+the producer evidence. The module/factory name is an explicit deployment setting,
+not a bundled fake production implementation. A/B can review this port now and
+provide the adapter once their interfaces are published.
+
+```powershell
+$env:TREE_CBIR_BACKEND = 'TEAM_MODULE:FACTORY'
+./.venv/Scripts/python.exe -m streamlit run app.py
+```
+
+Choose **Kho ảnh thật** and upload a JPEG/PNG. Missing configuration stays
+explicitly unavailable. Restart the app when replacing a frozen gallery/backend
+snapshot. The synthetic mode remains separately labeled with its own sample and
+gallery; real mode never substitutes that sample/gallery. Tests of the real-mode
+boundary use explicitly synthetic, production-shaped doubles in test paths;
+they are not real-data demonstrations or owner-approved production profiles.
