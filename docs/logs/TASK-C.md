@@ -676,3 +676,33 @@ independent development references, approve the proposed protocol and begin
 TC-05's bounded real-image study; receive/review the actual A/B M2/M3 interfaces
 before final integration, held-out evaluation and demonstration. Until then,
 completed independent preparation is preserved and real gates stay BLOCKED.
+
+## 2026-12-03 — Requested follow-up audit
+
+The user asked for another verification of independent-scope completion. Fetch
+confirmed no newer incoming branch changes and matching local/remote C head
+`8363fa6caae81f355cfb6dfd9a1361b500395a2f`. The workspace was clean. All 20 C
+Python files were byte-identical to code checkpoint `f5fe254` and passed scoped
+Ruff lint/format; the published diff whitespace check passed. Reused the full
+234-pass regression and five CLI smoke outcomes, as code/dependencies are unchanged.
+
+Fresh focused command:
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_component_contracts.py tests/unit/test_extractor.py tests/unit/test_root_features.py tests/unit/test_root_candidate.py tests/unit/test_root_component.py tests/unit/test_root_evaluation.py tests/unit/test_context_features.py tests/unit/test_context_component.py tests/unit/test_similarity.py tests/unit/test_retrieval.py tests/unit/test_demo_ui.py --junitxml=outputs/evaluation/task_c_recheck_2026-12-03/tests.xml
+```
+
+Exit 0, **117 passed, 0 failed/skipped**, 25.69 s. The selector covers all C unit
+tests and the shared component/orchestrator contracts. The two private
+artifact-dependent A tests remain outside this focused selector and BLOCKED as
+previously documented. `review.json` records the audited head, per-file hashes,
+completed independent scope and missing inputs. No algorithm or production code
+was changed during this audit; code checkpoint remains `f5fe254`.
+
+Result: no additional actionable independent requirement was identified in this
+review. TC-01–TC-04 and preparation TC-05-P/TC-06-P/TC-07-P remain verified within
+the synthetic/draft scope. TC-05–TC-07 still require actual data/references,
+owner-approved settings and accepted M2/M3 followed by C's real-image work. Root
+and context registrations remain fixture-only on purpose; ranking/annotation
+proposals remain pending owner review. This audit does not claim real-image or
+full-package acceptance. Only the audit log/progress are updated and published.
