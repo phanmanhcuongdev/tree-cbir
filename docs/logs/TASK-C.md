@@ -1515,3 +1515,75 @@ Evidence ledger SHA-256:
 All actual annotations, images and prior frozen results are preserved and remain
 excluded from Git. Local source/docs commits are prepared for the user's push;
 no further remote publication or shared-branch merge is performed.
+
+## 2026-12-03 — Complete C-side prepared-gallery publication bridge
+
+User requests completion again and, when asked about runtime artifacts, says
+they do not know the module/path. Did not make them locate unknown internals.
+Fetched origin: develop remains `23a9e3c`, B producer remains `88272b8`; C has
+six previously prepared local commits at this turn's start. Read B's published
+progress directly: full ingestion/M3 publication is explicitly pending accepted
+M2 and qualification. A production registry likewise remains unprovided. A
+targeted ignored-file-aware search found no local gallery/fit/backend artifact
+by the searched filename patterns; this is not treated as an exhaustive proof of
+all external locations. The producer's own status is the authoritative finding.
+
+Added `backend_from_prepared_gallery` in C-owned `services/retrieval.py`:
+
+- Consumes B's `PreparedGalleryBatch`/fit/normalized observations, A's pinned
+  registrations, a ranking profile, B's normalization function, image reader and
+  independently published expected image/hash map plus manifest digest.
+- Rejects fixtures, empty or incomplete registration sets, wrong manifest/fit/
+  profile IDs, duplicate/nongallery rows, partial/unexpected membership, image
+  digest mismatches, invented normalized validity and stale normalized values.
+- Reapplies B's frozen fit to verify persisted normalization, with absolute
+  float serialization tolerance 1e-12; performs no fitting, SQL or ingestion.
+- Uses the existing immutable backend record/hash snapshots. Gallery identity
+  binds manifest, extraction profile and fit, so equal images with a different
+  fit cannot masquerade as the same normalized snapshot.
+- Leaves release acceptance outside construction; it does not invent an
+  accepted M2/M3 bundle or turn fixture registrations into production providers.
+
+Code checkpoint: `18b4ab7` (TC-06-P2). The concrete A/B handoff table in TASK-C.md
+states what artifact types/read functions are needed in plain Vietnamese; no
+additional human reviewer is requested and no external messages were sent.
+
+Verification uses explicit synthetic data only. A production-shaped test double
+exercises complete queries, retained records, source-array mutation independence,
+fit-specific gallery identity and eleven publication corruption cases. An actual
+B API test calls `prepare_gallery_batch`, builds the C backend, invokes A's
+shared query assembler with synthetic production-shaped callbacks, applies the
+same frozen fit and compares exact C results to an independent exhaustive scalar
+oracle. B's valid supported constant remains preserved but inactive for C
+ranking. Query application never changes/refits the gallery fit.
+
+```powershell
+# Main C checkout:
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_retrieval.py --junitxml=outputs/evaluation/task_c_gallery_bridge_2026-12-03/c_snapshot_fixed_tests.xml
+# In the new detached actual B + C rehearsal worktree, with its src on PYTHONPATH:
+E:/Projects/HCSDLDPT/.venv/Scripts/python.exe -m pytest -q tests/unit/test_retrieval.py tests/unit/test_normalization.py tests/unit/test_demo_ui.py --junitxml=../actual_b_snapshot_tests.xml
+./.venv/Scripts/python.exe -m ruff check src/tree_cbir/services/retrieval.py tests/unit/test_retrieval.py
+./.venv/Scripts/python.exe -m ruff format --check src/tree_cbir/services/retrieval.py tests/unit/test_retrieval.py
+```
+
+Main C: **30 passed, 2 skipped/BLOCKED**, 5.22 s; those tests need B's unmerged
+implementation. Combined actual B + C: **44 passed, 0 failed/skipped**, 10.70 s.
+Lint/format and `git diff --check` PASS. A missing json import in an intermediate
+snapshot-identity change was caught by lint/tests and corrected before commit;
+initial failed and final successful XMLs are preserved separately. The prior
+298-pass available full unit regression is reused for this additive, focused
+backend boundary; root algorithms/data and UI code are unchanged here.
+
+Evidence: `outputs/evaluation/task_c_gallery_bridge_2026-12-03/` contains the
+test XMLs, final source/artifact hash ledger and separate combined worktree.
+Ledger SHA-256:
+`628516bf288d137faf3b3180b94d8c9a54809f9dc00f528b45d455bbae448aaa`.
+No actual image/reference/private artifact or credential is staged. Local
+source/docs are prepared for the user's push; no remote push or shared merge.
+
+TC-06 consumer construction is now concretely implemented and tested against B's
+actual API. Actual TC-06/TC-07 acceptance still needs the accepted extractor,
+complete populated gallery/fit, publication/connection and query/relevance
+protocol. TC-05 root quality remains insufficient; three method rounds are used
+and no additional optimization was performed. Do not report whole-task completion
+or owner-approved LIMITED without the missing evidence/decision.

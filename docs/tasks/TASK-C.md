@@ -80,6 +80,10 @@ remain open):
 - [x] **TC-05-P3** Correct estimated search support, compare illumination
   relaxation with a conservative control, retain explicit opt-in/versioning and
   reject the contaminated appearance variant. Root quality acceptance stays open.
+- [x] **TC-06-P2** Assemble a C backend directly from B's published prepared
+  gallery plus A's pinned registrations, verifying complete membership, image
+  hashes, fit/profile consistency and saved normalization. Test with B's actual
+  APIs on synthetic data; accepted M2/M3 still required for real acceptance.
 
 ## Acceptance, evidence and handoff
 
@@ -550,3 +554,42 @@ scope or a documented LIMITED scope, and proper evaluation references/split are
 still necessary. Self-review remains valid; no second reviewer is demanded.
 The latest combined regression has 298 passing tests and 2 unavailable private
 A cases. Detailed before/after counts and frozen snapshots are in the task log.
+
+### Prepared-gallery backend constructor — TC-06-P2
+
+`services/retrieval.py::backend_from_prepared_gallery` now accepts B's
+`PreparedGalleryBatch`, A's production registrations, the chosen ranking profile,
+B's `normalize_features`, an image reader and the separately published expected
+image/hash map plus manifest digest. It performs no SQL, ingestion, fitting or
+automatic qualification. The expected publication metadata must come from the
+actual M3 release, not be synthesized from an accidentally partial candidate read.
+
+The constructor rejects fixture profiles, empty/mismatched registrations,
+wrong fit-manifest/profile IDs, duplicate or nongallery observations, missing or
+unexpected images, hash mismatches, invented validity and stale normalized values.
+It applies B's frozen normalizer to check saved vectors (absolute tolerance
+1e-12) without refitting. The backend snapshots arrays/maps; its gallery identity
+binds image manifest, extractor and fit. A changed fit cannot silently reuse the
+same snapshot identity. Current strict/degraded/Top-5 semantics are unchanged.
+
+The actual B API was exercised end-to-end on explicitly synthetic contents:
+prepare B gallery/fit, build C backend, call A's shared query assembler with
+production-shaped test callbacks, normalize with the same B fit, and compare C
+ranking to an independent exhaustive oracle. This is not an accepted production
+bundle or a claim of real retrieval quality. Latest checkpoint: `18b4ab7`.
+
+#### Thông tin nhóm cần bàn giao để chốt Task C
+
+Người dùng không cần tự tìm tên module. Hồ sơ Task B hiện vẫn ghi việc công bố
+kho ảnh chạy thật là chưa hoàn thành; code đã push không đồng nghĩa đã có gói này.
+
+| Bên bàn giao | Cần cung cấp cụ thể | C dùng để làm gì |
+| --- | --- | --- |
+| Task A | Bộ cấu hình và các hàm nhận diện đã được nhóm chấp nhận, có phiên bản rõ ràng và lệnh gọi lại được | Trích cùng bộ 38 đặc trưng cho ảnh truy vấn; ghi đúng phần chưa đáng tin cậy. |
+| Task B | Kho ảnh đầy đủ, bộ chuẩn hóa đã lưu, danh sách ảnh kèm mã kiểm tra, cách đọc ảnh/dữ liệu và hướng dẫn kết nối/chạy lại | Nối trực tiếp vào bộ nhận dữ liệu mới của C; kiểm tra đủ ảnh, đúng phiên bản và không chuẩn hóa lại theo ảnh truy vấn. |
+| Nhóm trưởng / người phụ trách nghiệm thu | Bộ ảnh dùng kiểm tra riêng, tiêu chí đạt và quyết định cho phần nhận diện còn hạn chế | Đánh giá đúng chất lượng rễ/ngữ cảnh và kết quả tìm kiếm; không tự ghi đạt khi chưa đủ bằng chứng. |
+
+C đã có phần ghép và kiểm tra hợp đồng dữ liệu. Phần nhận diện rễ vẫn chưa đạt;
+ba vòng thử mặc định đã dùng hết và không có ảnh âm tính về rễ đã xác minh. Việc
+tự kiểm tra của người dùng được giữ nguyên; không yêu cầu thêm người kiểm tra.
+TC-05/TC-06/TC-07 vẫn mở cho đến khi có kết quả và dữ liệu thực tế đáp ứng yêu cầu.
