@@ -942,3 +942,36 @@ to their matching replacement runtime, not the original six-image run. Retain
 old difficult/unknown or reviewed-negative cases for required coverage. TC-05
 quality, full split confirmation, protocol decisions and M2/M3 dependencies remain
 open. Publish only the tooling/tests and owned notes, excluding all images/labels.
+
+## 2026-12-03 — Plain Vietnamese annotation guidance
+
+User found the annotation terminology difficult. Updated only presentation in
+`scripts/evaluate.py`: everyday region names, per-region explanations, three
+drawing steps, plain completion/undo/save/review buttons and actionable errors.
+Annotation version remains persisted but hidden; optional notes/storage paths
+are collapsed. Metadata keys, polygon coordinates, validation, review requirements
+and revision persistence are unchanged. No human references were created or
+edited by this work. Algorithm improvement rounds remain 0; TC-05 remains open.
+
+Code checkpoint: `ea589f8`. Verification:
+
+```powershell
+./.venv/Scripts/python.exe -m pytest -q tests/unit/test_root_annotation.py --junitxml=outputs/evaluation/task_c_annotation_plain_language_2026-12-03/tests.xml
+./.venv/Scripts/python.exe -m ruff check scripts/evaluate.py
+./.venv/Scripts/python.exe -m ruff format --check scripts/evaluate.py
+```
+
+Exit 0: **12 passed**, no failures/skips, 2.80 s; lint/format PASS. Reused the
+existing synthetic Chrome browser harness: draw polygons, block unfinished-region
+switching and unreviewed export, save/export after explicit fixture review, then
+reload persisted polygons/metadata. PASS; result JSON, screenshot and DOM are in
+the ignored `outputs/evaluation/task_c_annotation_plain_language_2026-12-03/`.
+Browser automation used a separate synthetic project, never the human projects.
+Prior broader regression evidence is reused for this presentation-only change.
+
+Started the updated server for the existing replacement project at
+http://127.0.0.1:8768 (exec session 41804). Read-only HTTP checks confirmed updated
+HTML and the six expected IDs. Kept both old servers running so the user's old
+tab can still save; opening the new UI should follow saving the old tab. No old
+image, draft or reference was overwritten. Next: human annotation/review with
+unchanged split/protocol and A/B dependencies; see progress record.

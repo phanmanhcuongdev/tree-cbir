@@ -313,3 +313,13 @@ must be judged by the annotator from the original RGB, not inferred from these
 selectors. The original six-image project and draft history remain at port 8766.
 Old cases may supply difficult/unknown or verified-negative coverage later, after
 human review; do not automatically relabel them as absent based on this request.
+
+The plain-language editor is now live at `http://127.0.0.1:8768`, serving the same
+replacement project. Save in the old tab before opening the new address; the old
+servers remain available so unsaved browser work is not interrupted. Restart it
+with the replacement-project serve command above using `--port 8768`.
+The UI calls polygon completion **Vẽ xong vùng này**, draft saving **Lưu để làm
+tiếp**, and reviewed export **Lưu bản đã kiểm tra**. Each region has a short
+explanation; version metadata is preserved internally and optional notes are
+collapsed. Annotation formats, review declarations and export requirements are
+unchanged. An export still does not freeze or approve the evaluation protocol.
