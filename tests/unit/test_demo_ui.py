@@ -15,9 +15,17 @@ def test_uploaded_png_changes_the_ranking_and_bad_bytes_show_error():
     trace = page.dataframe[1].value
     assert trace.iloc[0]["Ảnh"] == "tree-46"
     assert trace["Ảnh"].nunique() == 5
+    page.run()  # Download/widget reruns keep a completed query visible.
+    assert not page.exception and page.dataframe[1].value.iloc[0]["Ảnh"] == "tree-46"
+    page.file_uploader[0].upload("different.png", fixture_png(28), "image/png").run()
+    assert not page.exception and not page.dataframe  # A new query never shows stale matches.
+    page.button[0].click().run()
+    assert page.dataframe[1].value.iloc[0]["Ảnh"] == "tree-28"
     page.file_uploader[0].set_value(("broken.png", b"bad", "image/png"))
     page.button[0].click().run()
     assert page.error and not page.dataframe
+    page.run()
+    assert not page.exception and not page.dataframe  # Errors do not resurrect old results.
 
 
 def test_modes_and_degraded_run():
@@ -54,3 +62,5 @@ def test_real_ui_can_consume_an_injected_backend_without_fixture_fallback(
     assert not page.exception and not page.error
     assert page.dataframe[1].value["Ảnh"].nunique() == 5
     assert page.dataframe[1].value.iloc[0]["Ảnh"] == "candidate-5"
+    page.run()
+    assert not page.exception and page.dataframe[1].value["Ảnh"].nunique() == 5
